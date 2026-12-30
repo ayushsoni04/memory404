@@ -123,3 +123,13 @@
 .topbar-logo.brand-mark:hover {
   opacity: 1;
 }
+
+/* Dust halo behind the brain (BrainDust), under the brain and the word. */
+.brand-dust {
+  position: absolute;
+  z-index: 0;
+  top: 50%;
+  left: 23px; /* the brain's centre */
+  translate: -50% -50%;
+  pointer-events: none;
+}

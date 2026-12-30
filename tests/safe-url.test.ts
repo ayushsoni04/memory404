@@ -33,6 +33,27 @@ describe("isPublicHttpUrlForFetch", () => {
 });
 
 describe("fetchPublicImage", () => {
+  it("gives up on an image whose body never finishes", async () => {
+    vi.useFakeTimers();
+    try {
+      // Headers arrive at once, then the body sends one byte and stalls.
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array([1]));
+        },
+      });
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => new Response(body, { headers: { "content-type": "image/png" } })),
+      );
+      const pending = fetchPublicImage("https://example.com/slow.png");
+      await vi.advanceTimersByTimeAsync(10_001);
+      await expect(pending).resolves.toMatchObject({ ok: false, status: 504 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("does not fetch blocked urls", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);

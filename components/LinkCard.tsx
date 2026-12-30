@@ -2,10 +2,8 @@
 
 import { memo, useRef, useState } from "react";
 import { AppLoader } from "@/components/AppLoader";
-import DitheredPreview from "@/components/vault/DitheredPreview";
 import { FaviconImage } from "@/components/vault/FaviconImage";
 import MindCardActions from "@/components/vault/MindCardActions";
-import { CardStar } from "@/components/vault/CardStar";
 import { nextCardPreview } from "@/components/vault/preview-fallback";
 import {
   googleFaviconUrl,
@@ -30,6 +28,28 @@ type Props = {
   /** When provided the card becomes draggable and fires this callback on dragStart. */
   onDragToTrash?: (linkId: string) => void;
 };
+
+/** Hosts that answer CORS requests (Access-Control-Allow-Origin: *). */
+const CORS_IMAGE_HOSTS = new Set(["res.cloudinary.com", "cloudinary-res.cloudinary.com"]);
+
+/**
+ * The feed's particle effect paints cards through html-in-canvas, which only
+ * draws images that are same-origin or loaded with CORS. Relative URLs are
+ * ours; Cloudinary is loaded with CORS (when `cors` is allowed); any other
+ * absolute URL goes through our image proxy. Pure, so server and client agree.
+ */
+function canvasSafeImage(
+  src: string | undefined,
+  { cors = true }: { cors?: boolean } = {},
+): { src: string | undefined; cors: boolean } {
+  if (!src || !/^https?:\/\//i.test(src)) return { src, cors: false };
+  try {
+    if (cors && CORS_IMAGE_HOSTS.has(new URL(src).hostname)) return { src, cors: true };
+  } catch {
+    return { src, cors: false };
+  }
+  return { src: `/api/image-proxy?url=${encodeURIComponent(src)}`, cors: false };
+}
 
 function isJunkFavicon(url: string | null | undefined): boolean {
   if (!url) return true;
@@ -57,11 +77,17 @@ function LinkCard({
   const resolvedImageUrl = loginGated
     ? placeholderImageFor(link.url)
     : (fallbackUrl ?? link.imageUrl);
-  const feedSrc = getFeedImageUrl(resolvedImageUrl);
+  const feedImage = canvasSafeImage(getFeedImageUrl(resolvedImageUrl));
+  const feedSrc = feedImage.src;
+  // A srcset is only built for Cloudinary, which is CORS-safe.
   const feedSrcSet = loginGated ? undefined : getFeedImageSrcSet(resolvedImageUrl);
-  const faviconSrc = !isJunkFavicon(link.faviconUrl)
-    ? getProxiedImageUrl(link.faviconUrl)
-    : getProxiedImageUrl(googleFaviconUrl(link.url, 64) ?? undefined);
+  // The pill's icon has no crossOrigin attribute, so it always comes via the proxy.
+  const faviconSrc = canvasSafeImage(
+    !isJunkFavicon(link.faviconUrl)
+      ? getProxiedImageUrl(link.faviconUrl)
+      : getProxiedImageUrl(googleFaviconUrl(link.url, 64) ?? undefined),
+    { cors: false },
+  ).src;
   const invert =
     !loginGated && brandThumbnailInvertInDark(link.url) ? "invert" : "";
 
@@ -132,12 +158,13 @@ function LinkCard({
                 </span>
               </span>
             ) : (
-              <DitheredPreview>
+              <>
                 {/* eslint-disable-next-line @next/next/no-img-element -- Cloudinary srcset + native lazy; no activation queue */}
                 <img
                   key={`${link.id}-${resolvedImageUrl}`}
                   src={feedSrc}
                   srcSet={feedSrcSet}
+                  crossOrigin={feedImage.cors ? "anonymous" : undefined}
                   sizes={feedSrcSet ? imageSizes : undefined}
                   alt={link.displayTitle}
                   loading={priority ? "eager" : "lazy"}
@@ -164,7 +191,7 @@ function LinkCard({
                     setBroken(true);
                   }}
                 />
-              </DitheredPreview>
+              </>
             )}
             <span className="mind-card-hover-scrim pointer-events-none absolute inset-0 bg-black/0 opacity-0" />
             {/* Name pill: site icon + the link's name on a dark glass chip. */}
@@ -194,7 +221,6 @@ function LinkCard({
             ) : null}
           </span>
         </div>
-        <CardStar linkId={link.id} title={link.displayTitle} />
         <MindCardActions url={link.url} host={host} />
       </div>
       {link.notes || showLoader ? (

@@ -100,11 +100,15 @@ export default function MindCardActions({ url, host }: Props) {
           </span>
         </span>
         {failed ? (
-          <span className="mind-card-copy-label" role="status">
+          <span className="mind-card-copy-label" aria-hidden>
             Couldn&apos;t copy
           </span>
         ) : null}
       </button>
+      {/* Announces the result; the button's changed label alone isn't read out. */}
+      <span className="sr-only" role="status">
+        {copied ? "Link copied" : failed ? "Couldn't copy the link" : ""}
+      </span>
       <a
         href={url}
         target="_blank"

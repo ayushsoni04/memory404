@@ -68,13 +68,19 @@ export function SplitTiles({ count }: CounterProps) {
   const H = 24;
   const BOX = 44;
   const peek = (BOX - H) / 2;
+  const safe = Math.max(0, Math.floor(count));
   return (
     <span className="flex gap-[5px] font-mono text-[18px] font-medium leading-none text-white">
+      {/* Read as "293 links"; the drums themselves hold every digit, so they stay hidden. */}
+      <span className="sr-only">
+        {safe} {safe === 1 ? "link" : "links"}
+      </span>
       {cells.map((index, place) => {
         const fromRight = cells.length - 1 - place;
         return (
           <span
             key={cells.length - place}
+            aria-hidden
             className="relative block w-[30px] overflow-hidden rounded-[8px] bg-[linear-gradient(to_bottom,#262626,#0d0d0d_55%,#161616)] shadow-[inset_0_1px_0_rgba(255,255,255,0.09),inset_0_0_0_1px_rgba(255,255,255,0.03),0_6px_16px_rgba(0,0,0,0.4)]"
             style={{ height: BOX }}
           >

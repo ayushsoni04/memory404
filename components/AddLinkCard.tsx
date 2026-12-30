@@ -181,6 +181,7 @@ export default function AddLinkCard({
             <button
               ref={openerRef}
               type="button"
+              data-dust-line
               onClick={() => setOpen(true)}
               disabled={!groupId}
               tabIndex={phase === "idle" ? 0 : -1}

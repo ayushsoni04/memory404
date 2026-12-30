@@ -20,6 +20,7 @@ import UndoNotice from "./vault/UndoNotice";
 import VaultColumns from "./vault/VaultColumns";
 import VaultFeed from "./vault/VaultFeed";
 import VaultSidebar from "./vault/VaultSidebar";
+import { DashboardGlitch } from "./vault/DashboardGlitch";
 import "./vault/frame.css";
 import type { InitialVaultData } from "./vault/types";
 
@@ -105,6 +106,7 @@ export default function VaultInbox({
     hasMoreLinks,
     sentinelRef,
     scrollRootRef,
+    attachScrollRoot,
     setLinksCache,
     sortedLinks,
     loadLinks,
@@ -258,6 +260,7 @@ export default function VaultInbox({
   return (
     <>
       <ExtensionErrorBanner />
+      <DashboardGlitch />
       <a
         href="#vault-feed"
         inert={openedLink ? true : undefined}
@@ -371,6 +374,7 @@ export default function VaultInbox({
           onLoadMore={loadMoreLinks}
           sentinelRef={sentinelRef}
           scrollRootRef={scrollRootRef}
+          attachScrollRoot={attachScrollRoot}
         />
         }
         footer={

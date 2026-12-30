@@ -22,6 +22,7 @@ import { LinkOdometer } from "./LinkOdometer";
 import { SplitTiles, Watermark } from "./HeroCounters";
 import { useHeroCounterStyle } from "./hero-counter-style";
 import { OutroSparkles } from "./OutroSparkles";
+import { FeedScroller } from "./FeedScroller";
 import { BottomDock } from "./BottomDock";
 import { countReadout, SignalMetaRow } from "./SignalPoster";
 import type { GridSize, GroupRow } from "./types";
@@ -68,6 +69,8 @@ type VaultFeedProps = {
   onLoadMore?: () => void;
   sentinelRef: React.RefObject<HTMLDivElement | null>;
   scrollRootRef: React.RefObject<HTMLDivElement | null>;
+  /** Callback ref for the feed's scroll box (it can be remounted). */
+  attachScrollRoot?: (node: HTMLDivElement | null) => void;
 };
 
 /** Same feel as the Globe lab default. */
@@ -112,6 +115,7 @@ export default function VaultFeed({
   onLoadMore,
   sentinelRef,
   scrollRootRef,
+  attachScrollRoot,
 }: VaultFeedProps) {
   // "All Links" first, then the groups in chip-row order. Keyed on the names so
   // the heading only rebuilds when the list really changes.
@@ -370,12 +374,9 @@ export default function VaultFeed({
           gridSize={gridSize}
           setGridSize={setGridSize}
         /> : null}
-      <div
-        ref={scrollRootRef}
-        // One scroller, like designeer: the centred hero scrolls away and the
-        // chip row sticks at the top, with the cards fading out beneath it.
-        className="feed-scroller -ms-2 min-h-0 min-w-0 flex-1 overflow-y-auto ps-2 [scrollbar-width:thin]"
-      >
+      {/* One scroller, like designeer: the centred hero scrolls away and the
+          chip row sticks at the top, with the cards fading out beneath it. */}
+      <FeedScroller scrollRef={attachScrollRoot ?? scrollRootRef}>
         <header className="vault-header feed-hero">
           {heroCounterStyle === "watermark" ? (
             <Watermark count={heroCount}>{heroTitle}</Watermark>
@@ -421,7 +422,7 @@ export default function VaultFeed({
           ) : null}
           {feedBody}
         </div>
-      </div>
+      </FeedScroller>
       
     </main>
   );

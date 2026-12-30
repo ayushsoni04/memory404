@@ -226,44 +226,6 @@ html[data-art="signal"] {
   color: rgb(250 250 250);
 }
 
-.card-star {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 3;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 999px;
-  background: rgb(18 18 20 / 0.62);
-  backdrop-filter: blur(10px);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
-  color: rgb(250 250 250);
-  opacity: 0;
-  transition: opacity 160ms var(--ease-out), scale 160ms var(--ease-swift-out), color 160ms var(--ease-out);
-}
-
-.mind-card:hover .card-star,
-.card-star:focus-visible,
-.card-star[data-on] {
-  opacity: 1;
-}
-
-.card-star[data-on] {
-  color: rgb(255 214 102);
-}
-
-.card-star:active {
-  scale: 0.9;
-}
-
-@media (hover: none) {
-  .card-star {
-    opacity: 1;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .sidebar-promo-card {
     animation: none;
@@ -688,6 +650,26 @@ html .mind-card .mind-card-actions {
   --mind-card-action-size: 32px;
 }
 
+/* The glass rule above pins both buttons to 32px, which out-ranks the
+ * "Copied" expansion in globals.css. Let the copy button grow again into a
+ * pill with the tick and label, and ease its width there and back. */
+html .mind-card .mind-card-copy {
+  interpolate-size: allow-keywords;
+  transition:
+    margin-right var(--mind-card-action-dur) var(--ease-out),
+    transform var(--mind-card-action-dur) var(--ease-out),
+    opacity var(--mind-card-action-dur) var(--ease-out),
+    width 240ms var(--ease-out),
+    padding-inline 240ms var(--ease-out),
+    background-color var(--duration-press) var(--ease-out);
+}
+
+html .mind-card .mind-card-copy[data-copied="true"],
+html .mind-card .mind-card-copy[data-failed="true"] {
+  width: auto;
+  padding-inline: 10px 12px;
+}
+
 /* ── Sidebar Browse list (designeer) ─────────────────────────────────────
  * "Browse" label, then 29px rows: 18px line icon and 14px label, muted at
  * rest, white for the current page. */
@@ -739,5 +721,153 @@ html .mind-card .mind-card-actions {
 @media (min-width: 64rem) {
   html .vault-shell [data-vault-column="feed"] {
     overflow: visible;
+  }
+}
+
+/* Full-size screens: the whole frame, hatched gutters included, sits 56px in
+ * from each side of the window, and each hatched gutter gets a hairline on
+ * its outer side too, so it reads as a closed strip. Below 1400px (phones,
+ * tablets, an iPad Pro in landscape) the gutters stay on the window's edges. */
+@media (min-width: 87.5rem) {
+  html .vault-shell {
+    width: calc(100% - 112px);
+  }
+
+  html .vault-shell::before {
+    border-left: 1px solid var(--frame-line);
+  }
+
+  html .vault-shell::after {
+    border-right: 1px solid var(--frame-line);
+  }
+}
+
+/* Top-bar layout has one grid column, but the feed column is placed in
+ * column 2 (for the sidebar layout), which made an implicit, content-sized
+ * track. Span the real one so the feed's width never depends on its content. */
+@media (min-width: 64rem) {
+  html .vault-shell[data-layout="bar"] [data-vault-column="feed"] {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Press dust round the cards (CardParticles): one fixed sheet over the page,
+ * under the top bar and any dialog. */
+.card-particles {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+
+/* A dashed card outline (Add link, the empty-feed drop zone) hands over to
+ * the press dust. The dashes are drawn by ::before so they can be masked
+ * without hiding the label: CardParticles sets --dust-from / --dust-span every
+ * frame, a conic wedge from the box centre, so the dashes disappear exactly
+ * behind the two running fronts, corners included, until none are left. When
+ * the pass ends the wedge eases shut and the dashes grow back. */
+@property --dust-from {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+
+@property --dust-span {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+
+[data-dust-line] {
+  position: relative;
+  border-color: transparent !important;
+  transition:
+    --dust-from 520ms var(--ease-out, ease-out) 180ms,
+    --dust-span 520ms var(--ease-out, ease-out) 180ms;
+}
+
+[data-dust-line]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px dashed var(--border-strong);
+  border-radius: inherit;
+  pointer-events: none;
+  transition: border-color var(--duration-press, 120ms) var(--ease-out, ease-out);
+  -webkit-mask: conic-gradient(from var(--dust-from), transparent 0deg var(--dust-span), #000 0deg);
+  mask: conic-gradient(from var(--dust-from), transparent 0deg var(--dust-span), #000 0deg);
+}
+
+[data-dust-line]:hover::before,
+.mind-card-shell:hover [data-dust-line]::before {
+  border-color: color-mix(in oklab, var(--foreground) 40%, transparent);
+}
+
+/* JS drives the wedge while the dust runs; no easing to lag behind it. */
+[data-dust] [data-dust-line],
+[data-dust][data-dust-line] {
+  transition: none;
+}
+
+/* The dust replaces the pointer spotlight on the edge, which would otherwise
+ * keep a solid bright stretch of border (usually a corner) on screen. */
+.mind-card-shell[data-dust] > .mind-card-stroke {
+  opacity: 0 !important;
+}
+
+/*
+ * Bottom overflow, after interfaces.rauno.me: content fades and blurs as it
+ * leaves the bottom of the feed. The mask fades the cards into whatever is
+ * behind them (the sky); the four bands build a progressive blur, each one
+ * stronger and confined to a lower slice so the blur ramps up toward the edge.
+ */
+.feed-scroller {
+  --feed-edge: 96px;
+  /* The scrollbar shouldn't fade with the content. */
+  mask-size: calc(100% - 12px) 100%, 12px 100%;
+  mask-repeat: no-repeat;
+  mask-position: 0 0, 100% 0;
+  mask-image:
+    linear-gradient(to bottom, #000 calc(100% - var(--feed-edge)), transparent 100%),
+    linear-gradient(#000, #000);
+}
+
+.feed-edge-blur {
+  position: absolute;
+  left: 0;
+  right: 12px; /* leave the scrollbar sharp */
+  bottom: 0;
+  height: 96px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.feed-edge-blur > span {
+  position: absolute;
+  inset: 0;
+}
+
+.feed-edge-blur > span:nth-child(1) {
+  backdrop-filter: blur(1px);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 25%, #000 50%, transparent 75%);
+}
+.feed-edge-blur > span:nth-child(2) {
+  backdrop-filter: blur(2px);
+  mask-image: linear-gradient(to bottom, transparent 25%, #000 50%, #000 75%, transparent 100%);
+}
+.feed-edge-blur > span:nth-child(3) {
+  backdrop-filter: blur(4px);
+  mask-image: linear-gradient(to bottom, transparent 50%, #000 75%, #000 100%);
+}
+.feed-edge-blur > span:nth-child(4) {
+  backdrop-filter: blur(8px);
+  mask-image: linear-gradient(to bottom, transparent 75%, #000 100%);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .feed-edge-blur {
+    display: none;
   }
 }

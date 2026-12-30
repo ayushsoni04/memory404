@@ -118,6 +118,28 @@ export default function CommandPalette({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [open, onOpenChange, closePalette]);
 
+  // Return focus to whatever opened the palette (the Search button, or the
+  // control in use before ⌘K) once it closes, unless the close itself moved
+  // focus somewhere on purpose, such as an opened link's details.
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (open) {
+      const active = document.activeElement;
+      returnFocusRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
+      return;
+    }
+    const target = returnFocusRef.current;
+    returnFocusRef.current = null;
+    if (!target) return;
+    const timer = window.setTimeout(() => {
+      const active = document.activeElement;
+      if ((active === null || active === document.body) && target.isConnected) {
+        target.focus({ preventScroll: true });
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [open]);
+
   useEffect(() => {
     if (!open || !savedLink) return;
     const timer = window.setTimeout(() => noteRef.current?.focus(), 30);

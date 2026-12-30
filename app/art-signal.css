@@ -139,17 +139,8 @@ html[data-art="signal"] body::before {
   background: var(--sig-backdrop);
 }
 
-/* Film grain over everything. A small tile, so it costs one raster. */
-html[data-art="signal"] body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 999;
-  pointer-events: none;
-  opacity: 0.14;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  1.5 0 0 0 -.62'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  background-size: 220px 220px;
-}
+/* No film grain: the dust is in the hover traces round the cards
+ * (components/vault/CardParticles) and the halo behind the logo brain. */
 
 /* Page wrappers step aside so the backdrop shows through. */
 html[data-art="signal"] .art-clear {
@@ -566,16 +557,12 @@ html[data-art="signal"] .sig-outro::before {
 /* ── Mono: the Signal layout with the colour drained out ─────────────── */
 /* On when <html data-art="signal" data-tone="mono">. Only colours change. */
 
+/* No grey haze in Mono: the backdrop is plain ink, and the dust behind the
+ * logo brain is the only light up there. Nothing left to drift, so the sky
+ * animation stops too. */
 html[data-art="signal"][data-tone="mono"] {
-  --sig-backdrop:
-    radial-gradient(
-      110% 60% at var(--sig-sky-x) var(--sig-sky-y),
-      rgba(178, 178, 178, 0.42) 0%,
-      rgba(118, 118, 118, 0.26) 34%,
-      rgba(64, 64, 64, 0.12) 58%,
-      transparent 78%
-    ),
-    var(--sig-ink);
+  --sig-backdrop: var(--sig-ink);
+  animation: none;
   --sig-sky: #d4d4d4;
   --sig-blue: #8f8f8f;
   --sig-cobalt: #5c5c5c;

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { BrainDust } from "./BrainDust";
 import { BrainMark } from "./BrainMark";
 import { TapSparkles } from "./TapSparkles";
 import "./brand-fonts.css";
@@ -21,6 +22,7 @@ export function Wordmark({ className = "" }: { className?: string }) {
   const [pulse, setPulse] = useState(0);
   const [awake, setAwake] = useState(false);
   const [noBrain, setNoBrain] = useState(false);
+  const [hover, setHover] = useState(false);
   const [starHost, setStarHost] = useState<HTMLElement | null>(null);
 
   useEffect(() => () => window.clearTimeout(awakeTimer.current), []);
@@ -38,11 +40,14 @@ export function Wordmark({ className = "" }: { className?: string }) {
       ref={rootRef}
       href="/"
       onClick={onTap}
+      onPointerEnter={() => setHover(true)}
+      onPointerLeave={() => setHover(false)}
       aria-label="memory404, home"
       data-awake={awake || undefined}
       data-no-brain={noBrain || undefined}
       className={`brand-mark tap ${className}`}
     >
+      {noBrain ? null : <BrainDust active={hover || awake} />}
       <span className="brand-brain">
         <BrainMark pulse={pulse} onFail={() => setNoBrain(true)} />
       </span>
