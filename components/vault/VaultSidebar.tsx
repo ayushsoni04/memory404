@@ -2,12 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
-import { Download } from "lucide-react";
+import { Download, FlaskConical, LayoutGrid, Trash2 } from "lucide-react";
 import { ThinkingOrb } from "thinking-orbs";
-import GlitchText from "@/components/GlitchText";
+import { Wordmark } from "@/components/brand/Wordmark";
+import { SidebarPromo } from "./SidebarPromo";
 import MorphText from "@/components/MorphText";
-import TrashBin from "@/components/TrashBin";
 import {
   EXTENSION_VERSION,
   EXTENSION_ZIP_FILENAME,
@@ -17,10 +16,8 @@ import { GENERAL_GROUP_NAME } from "@/lib/group-constants";
 import { groupNameDraftIssue } from "@/lib/group-name";
 import { explainLoadError } from "@/lib/load-error";
 import { NOTE_DONE_LABEL, noteCountLabel, noteIssue, SAVE_NOTE_LABEL } from "@/lib/note-limit";
-import { withInboxInGroupSearch } from "@/lib/search-group";
 import { GridSizeControl } from "./GridSizeControl";
 import { NoteCount } from "./NoteCount";
-import GroupSearchCommand from "./GroupSearchCommand";
 import SidebarDitherBackground from "./SidebarDitherBackground";
 import SidebarProfile from "./SidebarProfile";
 import {
@@ -92,10 +89,6 @@ export default function VaultSidebar({
   onDeleteLink,
   onDeleteGroup,
   isOwner = false,
-  groupSearch,
-  setGroupSearch,
-  filteredFolders,
-  selectGroup,
 }: VaultSidebarProps) {
   const noteProblem = noteIssue(sidebarNotesText);
   const noteAlert = noteProblem ?? (sidebarShowNotesForm ? saveError : null);
@@ -128,39 +121,87 @@ export default function VaultSidebar({
     sidebarShowNotesForm || saving || savePhase === "place";
 
   return (
-    <aside className="vault-sidebar flex flex-col lg:sticky lg:top-0 lg:z-[45] lg:h-full lg:max-h-dvh lg:w-full lg:shrink-0 lg:self-stretch lg:items-stretch lg:overflow-hidden">
+    <aside data-save-flow={showSaveFlow || undefined} className="vault-sidebar flex flex-col lg:sticky lg:top-0 lg:z-[45] lg:h-full lg:max-h-dvh lg:w-full lg:shrink-0 lg:self-stretch lg:items-stretch lg:overflow-hidden">
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-black lg:rounded-none lg:border-0 lg:border-e lg:border-border">
         <SidebarDitherBackground />
         <div className="relative z-10 flex min-h-0 flex-1 flex-col gap-[var(--layout-gap-group)] p-[var(--layout-pad)] pb-[max(var(--layout-pad),env(safe-area-inset-bottom))] lg:gap-[var(--layout-gap-section)] lg:overflow-hidden">
           <div className="flex flex-col items-start gap-[var(--layout-gap-control)]">
-            <Link
-              href="/"
-              aria-label="memory404"
-              className={`inline-flex items-center gap-2 text-foreground hover:opacity-85 rounded-lg ${controlPress}`}
-            >
-              <Image
-                src="/logo.png"
-                alt=""
-                width={28}
-                height={28}
-                className="size-7 object-contain"
-                aria-hidden
-                draggable={false}
-                priority
-              />
-              <GlitchText className="text-sm tracking-widest font-semibold uppercase">
-                404
-              </GlitchText>
-            </Link>
+            {/* Logo row: same height as the feed's top strip, dashed rule under both. */}
+            <div className="sidebar-head">
+              <Wordmark />
+            </div>
+            <nav aria-label="Browse" className="sidebar-browse">
+              <h2 className="sidebar-label">Browse</h2>
+              <ul>
+                <li>
+                  <Link href="/" aria-current="page" className="sidebar-browse-link">
+                    <LayoutGrid className="size-[18px]" strokeWidth={1.6} aria-hidden />
+                    Library
+                  </Link>
+                </li>
+                {isOwner ? (
+                  <li>
+                    <Link href="/workspace" className="sidebar-browse-link">
+                      <FlaskConical className="size-[18px]" strokeWidth={1.6} aria-hidden />
+                      Workspace
+                    </Link>
+                  </li>
+                ) : null}
+                <li>
+                  <Link href="/trash" className="sidebar-browse-link">
+                    <Trash2 className="size-[18px]" strokeWidth={1.6} aria-hidden />
+                    Trash
+                  </Link>
+                </li>
+                <li>
+                  <a
+                    href={EXTENSION_ZIP_HREF}
+                    download={EXTENSION_ZIP_FILENAME}
+                    className="sidebar-browse-link"
+                  >
+                    <Download className="size-[18px]" strokeWidth={1.6} aria-hidden />
+                    Extension
+                    <span className="ms-auto text-[11px] text-subtle">{EXTENSION_VERSION}</span>
+                  </a>
+                </li>
+              </ul>
+            </nav>
             <GridSizeControl
               gridSize={gridSize}
               setGridSizeAndPersist={setGridSizeAndPersist}
+              actions={[
+                ...(isOwner
+                  ? [
+                      {
+                        id: "workspace",
+                        label: "Workspace",
+                        href: "/workspace",
+                        icon: <FlaskConical className="size-3.5" aria-hidden />,
+                      },
+                    ]
+                  : []),
+                {
+                  id: "download",
+                  label: `Download extension ${EXTENSION_VERSION}`,
+                  href: EXTENSION_ZIP_HREF,
+                  download: EXTENSION_ZIP_FILENAME,
+                  icon: <Download className="size-3.5" aria-hidden />,
+                },
+                {
+                  id: "trash",
+                  label: "Trash",
+                  href: "/trash",
+                  icon: <Trash2 className="size-3.5" aria-hidden />,
+                  onDropLink: (linkId: string) => void onDeleteLink(linkId),
+                  onDropGroup: (groupId: string) => void onDeleteGroup(groupId),
+                },
+              ]}
             />
           </div>
 
           <div className="flex flex-col gap-[var(--layout-gap-group)] lg:mt-auto">
             {showSaveFlow ? (
-              <form onSubmit={handleSubmit} className="flex flex-col gap-2">
+              <form onSubmit={handleSubmit} className="sidebar-save flex flex-col gap-2">
                 {sidebarShowNotesForm ? (
                   <div className="flex flex-col gap-2 p-1">
                     <label htmlFor="sidebar-save-note" className="text-[11px] text-muted">
@@ -383,48 +424,8 @@ export default function VaultSidebar({
               </p>
             ) : null}
 
-            <nav
-              aria-label="Sidebar"
-              className="flex flex-col gap-[var(--layout-gap-control)]"
-            >
-              <GroupSearchCommand
-                value={groupSearch}
-                onChange={setGroupSearch}
-                groups={withInboxInGroupSearch(filteredFolders, groupSearch)}
-                onSelectGroup={selectGroup}
-                placeholder="Search groups"
-                className="w-full"
-                dropdownAlign="start"
-              />
-              {isOwner ? (
-                <Link
-                  href="/workspace"
-                  className={`hidden rounded-lg px-2.5 py-1.5 text-[13px] text-muted hover:bg-pill hover:text-foreground lg:block ${controlPress}`}
-                >
-                  Workspace
-                </Link>
-              ) : null}
-              <a
-                href={EXTENSION_ZIP_HREF}
-                download={EXTENSION_ZIP_FILENAME}
-                className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg bg-pill-active px-3 text-[13px] font-medium text-pill-active-fg transition-[transform,opacity] duration-[160ms] ease-[var(--ease-out)] hover:opacity-90 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_oklch,var(--focus)_40%,transparent)] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-              >
-                <Download className="size-3.5" aria-hidden />
-                Download extension
-                <span className="font-mono text-[10px] font-normal opacity-70">
-                  {EXTENSION_VERSION}
-                </span>
-              </a>
-              <TrashBin
-                onDropLink={(linkId) => void onDeleteLink(linkId)}
-                onDropGroup={(groupId) => void onDeleteGroup(groupId)}
-              />
-              <p className="hidden px-2.5 pt-2 text-[13px] text-subtle lg:block">
-                © {new Date().getFullYear()} memory404
-              </p>
-            </nav>
-
-            <div className="mt-auto border-t border-border pt-4">
+            <SidebarPromo isOwner={isOwner} />
+            <div className="sidebar-footer mt-auto pt-4">
               <SidebarProfile />
             </div>
           </div>
