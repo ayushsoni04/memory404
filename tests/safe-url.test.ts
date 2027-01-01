@@ -33,6 +33,27 @@ describe("isPublicHttpUrlForFetch", () => {
 });
 
 describe("fetchPublicImage", () => {
+  it("gives up on an image whose body never finishes", async () => {
+    vi.useFakeTimers();
+    try {
+      // Headers arrive at once, then the body sends one byte and stalls.
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array([1]));
+        },
+      });
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => new Response(body, { headers: { "content-type": "image/png" } })),
+      );
+      const pending = fetchPublicImage("https://example.com/slow.png");
+      await vi.advanceTimersByTimeAsync(10_001);
+      await expect(pending).resolves.toMatchObject({ ok: false, status: 504 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("does not fetch blocked urls", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
@@ -97,5 +118,14 @@ describe("fetchPublicImage", () => {
     const result = await fetchPublicImage("https://example.com/pic.png");
     expect(result.ok).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("isBlockedAddress 192.0.x.x", () => {
+  it("blocks the reserved /24s but allows public 192.0 hosts", async () => {
+    const { isBlockedAddress } = await import("@/lib/safe-url");
+    expect(isBlockedAddress("192.0.0.8")).toBe(true);
+    expect(isBlockedAddress("192.0.2.10")).toBe(true);
+    expect(isBlockedAddress("192.0.78.9")).toBe(false);
   });
 });

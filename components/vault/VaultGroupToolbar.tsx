@@ -1,13 +1,13 @@
 "use client";
 
+import "./sort-menu.css";
 import { useEffect, useRef, useState } from "react";
 import { horizontalScrollEdges } from "./pill-scroll-fade";
-import { Check, ChevronDown, Plus, RotateCw, Search, X } from "lucide-react";
+import { Check, ChevronDown, Plus, X } from "lucide-react";
 import { Reorder } from "framer-motion";
 import { AppLoader } from "@/components/AppLoader";
 import { GENERAL_GROUP_NAME } from "@/lib/group-constants";
 import { groupNameDraftIssue } from "@/lib/group-name";
-import { anotherDialogIsOpen } from "@/lib/palette-shortcut";
 import { playUiSound } from "@/lib/ui-sound";
 import { nextOptionIndex } from "./feed-keyboard";
 import { activeGroupPill, groupPillIds, nextGroupPill } from "./group-pills";
@@ -52,9 +52,6 @@ type VaultGroupToolbarProps = {
   groupInputWidth: number;
   sortBy: SortBy;
   setSortByAndPersist: (val: SortBy) => void;
-  loadGroups: () => Promise<unknown>;
-  loadLinks?: () => Promise<unknown>;
-  onOpenSearch?: () => void;
   onDropLink?: (linkId: string, groupId: string) => void;
 };
 
@@ -116,6 +113,44 @@ export function SortPill({
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  // Kept mounted for 120ms after closing so the menu can animate out.
+  const [closing, setClosing] = useState(false);
+  const wasOpen = useRef(false);
+  // The row the gliding highlight sits behind (hovered or focused).
+  const [hot, setHot] = useState<number | null>(null);
+  const [pill, setPill] = useState({ y: 0, h: 0, show: false, glide: false });
+
+  useEffect(() => {
+    if (open) {
+      wasOpen.current = true;
+      return;
+    }
+    if (!wasOpen.current) return;
+    wasOpen.current = false;
+    const start = window.setTimeout(() => setClosing(true), 0);
+    const end = window.setTimeout(() => {
+      setClosing(false);
+      setHot(null);
+    }, 120);
+    return () => {
+      window.clearTimeout(start);
+      window.clearTimeout(end);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const raf = requestAnimationFrame(() => {
+      const node = hot === null ? null : optionRefs.current[hot];
+      setPill((prev) =>
+        node
+          ? { y: node.offsetTop, h: node.offsetHeight, show: true, glide: prev.show }
+          : { ...prev, show: false, glide: false },
+      );
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [hot, open]);
+
   const label =
     SORT_OPTIONS.find((o) => o.value === sortBy)?.label ?? "Newest";
 
@@ -161,6 +196,7 @@ export function SortPill({
       <button
         ref={buttonRef}
         type="button"
+        data-popup-open={open || undefined}
         aria-label={`Sort links, ${label}`}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -178,19 +214,19 @@ export function SortPill({
       >
         <span>{label}</span>
         <ChevronDown
-          className={`size-3.5 shrink-0 transition-transform duration-200 ${
-            open ? "rotate-180" : ""
-          }`}
+          className="size-3.5 shrink-0 opacity-60"
           strokeWidth={2}
           aria-hidden
         />
       </button>
-      {open ? (
+      {open || closing ? (
         <ul
           id="sort-links-list"
           role="listbox"
           aria-label="Sort links"
-          className="absolute right-0 top-[calc(100%+6px)] z-30 min-w-[10.5rem] overflow-hidden rounded-xl border border-border bg-surface-elevated p-1 shadow-lg"
+          data-state={open ? "open" : "closed"}
+          className="sort-menu"
+          onPointerLeave={() => setHot(null)}
           onKeyDown={(event) => {
             if (event.key === "Tab") {
               event.preventDefault();
@@ -203,6 +239,16 @@ export function SortPill({
             event.stopPropagation();
           }}
         >
+          <span
+            aria-hidden
+            className="sort-menu-pill"
+            data-glide={pill.glide ? "true" : "false"}
+            style={{
+              opacity: pill.show ? 1 : 0,
+              height: pill.h,
+              transform: `translateY(${pill.y}px)`,
+            }}
+          />
           {SORT_OPTIONS.map((opt, index) => (
             <li key={opt.value} role="option" aria-selected={opt.value === sortBy}>
               <button
@@ -211,24 +257,23 @@ export function SortPill({
                 }}
                 type="button"
                 tabIndex={-1}
+                data-hot={hot === index || undefined}
+                onPointerEnter={() => setHot(index)}
+                onFocus={() => setHot(index)}
                 onClick={() => {
                   setSortByAndPersist(opt.value);
                   setOpen(false);
                   buttonRef.current?.focus();
                   playUiSound("tick");
                 }}
-                className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-left text-[13px] outline-none transition-[background-color,color,box-shadow] duration-[var(--duration-press)] ease-[var(--ease-out)] focus-visible:bg-pill-hover focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-[color-mix(in_oklch,var(--focus)_45%,transparent)] sm:min-h-0 ${
-                  opt.value === sortBy
-                    ? "text-foreground"
-                    : "text-muted hover:bg-pill hover:text-foreground"
+                className={`sort-menu-item min-h-11 sm:min-h-9 focus-visible:ring-2 focus-visible:ring-[color-mix(in_oklch,var(--focus)_45%,transparent)] ${
+                  opt.value === sortBy ? "is-checked" : ""
                 }`}
               >
                 <span>{opt.label}</span>
-                {opt.value === sortBy ? (
-                  <Check className="size-3.5 shrink-0" strokeWidth={2.5} aria-hidden />
-                ) : (
-                  <span className="size-3.5 shrink-0" aria-hidden />
-                )}
+                <span className="sort-menu-check" aria-hidden>
+                  {opt.value === sortBy ? <Check className="size-4" strokeWidth={2} /> : null}
+                </span>
               </button>
             </li>
           ))}
@@ -263,16 +308,9 @@ export default function VaultGroupToolbar({
   groupInputWidth,
   sortBy,
   setSortByAndPersist,
-  loadGroups,
-  loadLinks,
-  onOpenSearch,
   onDropLink,
 }: VaultGroupToolbarProps) {
   const isDragging = draggingGroupId !== null;
-  const [refreshing, setRefreshing] = useState(false);
-  const [refreshStatus, setRefreshStatus] = useState("");
-  const refreshLock = useRef(false);
-  const refreshButtonRef = useRef<HTMLButtonElement>(null);
   const addGroupRef = useRef<HTMLButtonElement>(null);
   const returnToAddRef = useRef(false);
 
@@ -288,37 +326,6 @@ export default function VaultGroupToolbar({
     void Promise.resolve(createGroup()).finally(() => {
       createLock.current = false;
     });
-  };
-  const refreshLibrary = () => {
-    if (refreshLock.current) return;
-    refreshLock.current = true;
-    const hadFocus = document.activeElement === refreshButtonRef.current;
-    setRefreshing(true);
-    setRefreshStatus("Refreshing your library…");
-    playUiSound("loading");
-    void Promise.all([loadGroups(), loadLinks?.()])
-      .then(() => {
-        setRefreshStatus("Library updated");
-      })
-      .catch(() => {
-        setRefreshStatus("");
-      })
-      .finally(() => {
-        window.setTimeout(() => {
-          refreshLock.current = false;
-          setRefreshing(false);
-          if (!hadFocus) return;
-          const active = document.activeElement;
-          if (
-            active instanceof HTMLElement &&
-            active !== document.body &&
-            active !== document.documentElement
-          ) {
-            return;
-          }
-          refreshButtonRef.current?.focus();
-        }, 400);
-      });
   };
   const pillIds = groupPillIds(filteredFolders.map((group) => group.id));
   const currentPill = activeGroupPill(openedGroupId, pillIds);
@@ -367,14 +374,9 @@ export default function VaultGroupToolbar({
       observer?.disconnect();
     };
   }, [pillKey, generalGroup?.id, addingAt]);
-  const searchShortcut =
-    typeof navigator !== "undefined" &&
-    /Mac|iPhone|iPad/.test(navigator.platform)
-      ? "⌘K"
-      : "Ctrl K";
 
   return (
-    <div className="relative sticky top-[env(safe-area-inset-top)] z-20 -me-[var(--layout-pad)] flex min-w-0 flex-col bg-background/90 pt-3 pb-4 pe-[var(--layout-pad)] backdrop-blur-md supports-[backdrop-filter]:bg-background/75 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-6 after:translate-y-full after:bg-gradient-to-b after:from-background/80 after:to-transparent">
+    <div className="relative z-20 -me-[var(--layout-pad)] flex min-w-0 flex-col pt-3 pb-1 pe-[var(--layout-pad)]">
       <div className="flex items-center justify-between gap-[var(--layout-gap-control)]">
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <div className="relative min-w-0 flex-1">
@@ -383,7 +385,7 @@ export default function VaultGroupToolbar({
           data-pill-row=""
           role="toolbar"
           aria-label="Groups"
-          className="flex min-w-0 items-center gap-2 overflow-x-auto overflow-y-visible [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-3.5 -my-3.5 ps-0.5 pe-1"
+          className="flex min-w-0 items-center gap-2 overflow-x-auto overflow-y-visible [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-3.5 -my-3.5 -ms-2 ps-2.5 pe-1"
         >
           {isDragging && (
             <div className="absolute inset-0 flex items-center pointer-events-none z-0 ps-0.5">
@@ -395,7 +397,7 @@ export default function VaultGroupToolbar({
               {generalGroup ? (
                 <span
                   aria-hidden
-                  className="ms-0 me-2 h-5 w-px shrink-0 bg-transparent"
+                  className="mx-2 h-5 w-px shrink-0 bg-transparent"
                 />
               ) : null}
               <div className="flex items-center gap-2">
@@ -452,6 +454,16 @@ export default function VaultGroupToolbar({
               All
             </button>
           )}
+
+          {/* All stays put; everything after this line can be dragged to reorder. */}
+          {filteredFolders.length > 0 ? (
+            <span
+              role="separator"
+              aria-orientation="vertical"
+              data-pill-divider=""
+              className="relative z-10 h-5 w-px shrink-0 bg-border-strong"
+            />
+          ) : null}
 
           <Reorder.Group
             axis="x"
@@ -618,46 +630,7 @@ export default function VaultGroupToolbar({
         )}
       </div>
       <div className="relative z-10 flex shrink-0 items-center gap-2">
-        {onOpenSearch ? (
-          <button
-            type="button"
-            onClick={() => {
-              if (anotherDialogIsOpen()) return;
-              onOpenSearch();
-              playUiSound("tick");
-            }}
-            aria-keyshortcuts="Control+K Meta+K"
-            className={`${pillIdle} gap-1.5 px-3`}
-          >
-            <Search className="size-3.5" strokeWidth={2} aria-hidden />
-            <span>Search</span>
-            <kbd className="hidden font-mono text-[10px] font-normal text-subtle md:inline">
-              {searchShortcut}
-            </kbd>
-          </button>
-        ) : null}
         <SortPill sortBy={sortBy} setSortByAndPersist={setSortByAndPersist} />
-        <p className="sr-only" role="status">
-          {refreshStatus}
-        </p>
-        <button
-          ref={refreshButtonRef}
-          type="button"
-          onClick={refreshLibrary}
-          disabled={refreshing}
-          aria-busy={refreshing || undefined}
-          aria-label="Refresh"
-          title="Refresh"
-          className={`${pillIdle} min-w-11 justify-center px-2.5 disabled:opacity-60 sm:min-w-0`}
-        >
-          <RotateCw
-            className={`size-3.5 -scale-x-100 transition-transform duration-500 ease-out motion-reduce:animate-none ${
-              refreshing ? "animate-spin" : ""
-            }`}
-            strokeWidth={2}
-            aria-hidden
-          />
-        </button>
       </div>
       </div>
       {createGroupError ? (

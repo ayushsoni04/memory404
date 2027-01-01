@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useMemo } from "react";
 import AddLinkCard from "@/components/AddLinkCard";
 import LinkCard from "@/components/LinkCard";
-import MorphText from "@/components/MorphText";
+import { GlobeSwap } from "@/components/workspace/text-swap/GlobeSwap";
 import LoadRecovery from "@/components/LoadRecovery";
 import { explainLoadError } from "@/lib/load-error";
 import { isSessionExpiredMessage } from "@/lib/session-recovery";
 import type { LinkApiRow } from "@/lib/links";
+import { FeedEndReadouts } from "./FeedEndReadouts";
 import FeedGrid from "./FeedGrid";
 import { scrollFeedToTop } from "./feed-scroll";
 import {
@@ -17,8 +18,15 @@ import {
   showRefreshFailure,
 } from "./feed-load";
 import PastePrompt from "./PastePrompt";
-import { ShortcutButton } from "./ShortcutButton";
+import { LinkOdometer } from "./LinkOdometer";
+import { SplitTiles, Watermark } from "./HeroCounters";
+import { useHeroCounterStyle } from "./hero-counter-style";
+import { OutroSparkles } from "./OutroSparkles";
+import { FeedScroller } from "./FeedScroller";
+import { BottomDock } from "./BottomDock";
+import { countReadout, SignalMetaRow } from "./SignalPoster";
 import type { GridSize, GroupRow } from "./types";
+import type { LibraryLayout } from "@/lib/layout-pref";
 
 type SaveLinkResult =
   | { ok: true; link: LinkApiRow }
@@ -26,6 +34,13 @@ type SaveLinkResult =
 
 type VaultFeedProps = {
   groupToolbar: React.ReactNode;
+  /** Opens the ⌘K palette from the bottom dock. */
+  onOpenSearch?: () => void;
+  isOwner?: boolean;
+  layout?: LibraryLayout;
+  setGridSize?: (next: GridSize) => void;
+  /** Groups in chip-row order; the heading spins through these. */
+  groupOrder?: { id: string; name: string }[];
   openedGroupId: string | null;
   openedGroup: GroupRow | null;
   allLinksCount: number;
@@ -54,10 +69,28 @@ type VaultFeedProps = {
   onLoadMore?: () => void;
   sentinelRef: React.RefObject<HTMLDivElement | null>;
   scrollRootRef: React.RefObject<HTMLDivElement | null>;
+  /** Callback ref for the feed's scroll box (it can be remounted). */
+  attachScrollRoot?: (node: HTMLDivElement | null) => void;
 };
+
+/** Same feel as the Globe lab default. */
+const GLOBE_HEADING_MS = 560;
+
+/** The heading reads as a statement: "design system" is drawn "Design system." */
+function headingStatement(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) return trimmed;
+  const sentence = `${trimmed.charAt(0).toUpperCase()}${trimmed.slice(1)}`;
+  return /[.!?…]$/.test(sentence) ? sentence : `${sentence}.`;
+}
 
 export default function VaultFeed({
   groupToolbar,
+  onOpenSearch,
+  isOwner = false,
+  layout = "sidebar",
+  setGridSize,
+  groupOrder = [],
   openedGroupId,
   openedGroup,
   allLinksCount,
@@ -82,7 +115,22 @@ export default function VaultFeed({
   onLoadMore,
   sentinelRef,
   scrollRootRef,
+  attachScrollRoot,
 }: VaultFeedProps) {
+  // "All Links" first, then the groups in chip-row order. Keyed on the names so
+  // the heading only rebuilds when the list really changes.
+  const groupNames = groupOrder.map((g) => g.name).join("\u0000");
+  const globeItems = useMemo(
+    () => ["All Links", ...(groupNames ? groupNames.split("\u0000") : [])],
+    [groupNames],
+  );
+  const globe = useMemo(() => {
+    if (openedGroupId === "all") return { items: globeItems, index: 0 };
+    const i = groupOrder.findIndex((g) => g.id === openedGroupId);
+    if (i >= 0) return { items: globeItems, index: i + 1 };
+    // A group outside the chip row (or none): show its name on its own.
+    return { items: [openedGroup?.name ?? "memory404"], index: 0 };
+  }, [globeItems, groupOrder, openedGroupId, openedGroup?.name]);
   const addLinkGroupId =
     openedGroupId === "all" ? (generalGroup?.id ?? null) : openedGroupId;
 
@@ -251,55 +299,111 @@ export default function VaultFeed({
         </div>
       )}
       {!hasMoreLinks && !loadMoreError ? (
-        <PastePrompt
-          variant="end"
-          groupId={addLinkGroupId}
-          saveLink={saveLink}
-          onSaved={onLinkSaved}
-        />
+        // `contents` keeps the default layout; the Signal style hides this
+        // wrapper so the feed ends on the closing line alone.
+        <div className="feed-end-prompt contents">
+          <PastePrompt
+            variant="end"
+            groupId={addLinkGroupId}
+            saveLink={saveLink}
+            onSaved={onLinkSaved}
+          />
+        </div>
+      ) : null}
+      {!hasMoreLinks && !loadMoreError ? (
+        <div className="relative">
+          <p className="sig-outro art-only" aria-hidden>
+            <span className="outro-words">
+              A private archive for the links
+              <br className="max-sm:hidden" /> you meant to come back to.
+              <OutroSparkles />
+            </span>
+          </p>
+          <FeedEndReadouts />
+        </div>
       ) : null}
     </>
+  );
+
+  const heroCounterStyle = useHeroCounterStyle();
+  const heroCount =
+    openedGroupId === "all" ? allLinksCount : (openedGroup?.linksCount ?? 0);
+  const heroTitle = (
+    <h1 className="vault-title feed-hero-title min-w-0 max-w-full break-words">
+      <GlobeSwap
+        items={globe.items}
+        index={globe.index}
+        durationMs={GLOBE_HEADING_MS}
+        display={headingStatement}
+        peekOpacity={0.39}
+        peekReach={0.75}
+        className="max-w-full"
+      />
+    </h1>
   );
 
   return (
     <main
       id="vault-feed"
       tabIndex={-1}
-      className="relative z-30 flex min-h-0 min-w-0 flex-1 flex-col bg-background outline-none scroll-mt-4 lg:h-full"
+      className="art-clear relative z-30 flex min-h-0 min-w-0 flex-1 flex-col bg-background outline-none scroll-mt-4 lg:h-full"
     >
-      <header className="shrink-0 -me-[var(--layout-pad)] flex flex-col gap-y-[var(--layout-gap-item)] pe-[var(--layout-pad)] pt-[max(1rem,env(safe-area-inset-top))] lg:flex-row lg:items-baseline lg:justify-between lg:gap-x-[var(--layout-gap-control)]">
-        <h1 className="font-departure min-w-0 max-w-full break-words text-[15px] font-medium leading-normal tracking-wide text-foreground uppercase">
-          <MorphText className="max-w-full break-words">
-            {openedGroupId === "all"
-              ? "All Links"
-              : (openedGroup?.name ?? "memory404")}
-          </MorphText>
-        </h1>
-        <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 lg:self-center">
-          <span className="shrink-0 text-[13px] text-muted tabular-nums">
-            <MorphText>
-              {openedGroupId === "all"
-                ? `${allLinksCount} link${allLinksCount === 1 ? "" : "s"}`
-                : openedGroup
-                  ? `${openedGroup.linksCount} link${openedGroup.linksCount === 1 ? "" : "s"}`
-                  : ""}
-            </MorphText>
-          </span>
-          <ShortcutButton />
-        </div>
-      </header>
+      {/* Signal art style only: a live readout strip, spread like a spec sheet. */}
+      <p className="sig-feed-meta art-only" aria-hidden>
+        <SignalMetaRow
+          words={[
+            "MEMORY404",
+            "[FEED]",
+            "/",
+            countReadout(allLinksCount),
+            "LINKS",
+            "HELD",
+            "/",
+            "GRID",
+            gridSize === "compact" ? "S" : gridSize === "default" ? "M" : "L",
+            "//",
+            "SIGNAL",
+            "LOCKED",
+          ]}
+        />
+      </p>
+      {onOpenSearch ? <BottomDock
+          onOpenSearch={onOpenSearch}
+          isOwner={isOwner}
+          layout={layout}
+          gridSize={gridSize}
+          setGridSize={setGridSize}
+        /> : null}
+      {/* One scroller, like designeer: the centred hero scrolls away and the
+          chip row sticks at the top, with the cards fading out beneath it. */}
+      <FeedScroller scrollRef={attachScrollRoot ?? scrollRootRef}>
+        <header className="vault-header feed-hero">
+          {heroCounterStyle === "watermark" ? (
+            <Watermark count={heroCount}>{heroTitle}</Watermark>
+          ) : (
+            <>
+              {heroTitle}
+              <div className="feed-hero-count">
+                {heroCounterStyle === "tiles" ? (
+                  <SplitTiles count={heroCount} />
+                ) : (
+                  <LinkOdometer count={heroCount} />
+                )}
+              </div>
+            </>
+          )}
+        </header>
 
-      <div
-        ref={scrollRootRef}
-        className="mt-[var(--layout-gap-control)] min-h-0 min-w-0 flex-1 overflow-y-auto [scrollbar-width:thin]"
-      >
-        <div className="flex min-w-0 flex-col gap-[var(--layout-gap-group)] pb-8 pe-[var(--layout-pad)]">
+        <div className="feed-sticky-bar sticky top-0 z-20 -ms-2 min-w-0 bg-background/80 ps-2 pe-[var(--layout-pad)] backdrop-blur-md after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:content-['']">
+          {groupToolbar}
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-[var(--layout-gap-group)] pt-2 pb-8 pe-[var(--layout-pad)]">
           {missingGroupNotice ? (
             <p role="status" className="text-[13px] text-muted">
               {missingGroupNotice}
             </p>
           ) : null}
-          {groupToolbar}
           {showRefreshFailure(fetchError, sortedLinks.length, loadMoreError) ? (
             <div
               className="flex flex-col items-start gap-3 rounded-xl border border-danger/30 bg-surface-elevated p-6"
@@ -318,7 +422,8 @@ export default function VaultFeed({
           ) : null}
           {feedBody}
         </div>
-      </div>
+      </FeedScroller>
+      
     </main>
   );
 }
