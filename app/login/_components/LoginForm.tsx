@@ -14,12 +14,30 @@ import {
   authRevealClass,
   authSubmitClass,
 } from "@/components/auth/auth-field";
+import {
+  AuthDivider,
+  GoogleAuthButton,
+} from "@/components/auth/GoogleAuthButton";
 import { EMAIL_INVALID, emailIssue, normalizeEmail } from "@/lib/auth-email";
 import { withAuthRedirect } from "@/lib/auth-redirect";
 import { authFailureMessage } from "@/lib/auth-form-error";
 import { safeRedirectPath } from "@/lib/safe-redirect";
 
-export function LoginForm() {
+function googleLoginError(code: string | null): string | null {
+  if (code === "google_not_configured") {
+    return "Google sign-in is not configured on this server yet.";
+  }
+  if (code === "google_cancelled") {
+    return "Google sign-in was cancelled.";
+  }
+  if (code === "google_failed") {
+    return "Google sign-in failed. Try again.";
+  }
+  return null;
+}
+
+/** `googleEnabled` is false until GOOGLE_CLIENT_ID/SECRET are set on the server. */
+export function LoginForm({ googleEnabled = true }: { googleEnabled?: boolean } = {}) {
   const searchParams = useSearchParams();
   const redirectPath = safeRedirectPath(searchParams.get("redirect"));
 
@@ -30,7 +48,9 @@ export function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
   const [emailError, setEmailError] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() =>
+    googleLoginError(searchParams.get("error")),
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSkipping, setIsSkipping] = useState(false);
   const submitLock = useRef(false);
@@ -102,6 +122,13 @@ export function LoginForm() {
           Welcome back — pick up where you left off.
         </p>
       </div>
+
+      {googleEnabled ? (
+        <>
+          <GoogleAuthButton />
+          <AuthDivider />
+        </>
+      ) : null}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-1.5">

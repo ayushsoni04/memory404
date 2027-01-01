@@ -17,6 +17,11 @@ const ALLOWED_IMAGE_TYPES = new Set([
   "image/gif",
   "image/webp",
   "image/avif",
+  "image/svg+xml",
+  "image/x-icon",
+  "image/vnd.microsoft.icon",
+  "image/ico",
+  "image/icon",
 ]);
 
 export class SafeUrlError extends Error {
@@ -35,13 +40,15 @@ function isBlockedIpv4(address: string): boolean {
   if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
     return true;
   }
-  const [a, b] = parts;
+  const [a, b, c] = parts;
   if (a === 0 || a === 10 || a === 127) return true;
   if (a === 169 && b === 254) return true;
   if (a === 172 && b >= 16 && b <= 31) return true;
   if (a === 192 && b === 168) return true;
   if (a === 100 && b >= 64 && b <= 127) return true;
-  if (a === 192 && b === 0) return true;
+  // 192.0.0.0/24 (IETF protocol assignments) and 192.0.2.0/24 (TEST-NET-1).
+  // The rest of 192.0.x.x is public (e.g. WordPress.com on 192.0.78.x).
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return true;
   if (a === 198 && (b === 18 || b === 19)) return true;
   if (a >= 224) return true;
   return false;
@@ -198,11 +205,29 @@ async function readCapped(response: Response, maxBytes: number): Promise<Uint8Ar
   return out;
 }
 
+/** Total time an image fetch may take: DNS checks, headers and body together. */
+const IMAGE_DEADLINE_MS = 10_000;
+
+class DeadlineError extends Error {}
+
+/** Rejects with DeadlineError once `deadline` (a Date.now() value) passes. */
+function beforeDeadline<T>(work: Promise<T>, deadline: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new DeadlineError()), Math.max(0, deadline - Date.now()));
+  });
+  return Promise.race([work, expired]).finally(() => clearTimeout(timer));
+}
+
 /** Download a remote image only when the URL and response are safe to serve. */
 export async function fetchPublicImage(url: string): Promise<PublicImageResult> {
+  // fetchPublicUrl's own timeout only covers each response's headers; the DNS
+  // checks before it and the body after it could otherwise hang a proxy
+  // request for minutes on a slow host.
+  const deadline = Date.now() + IMAGE_DEADLINE_MS;
   let response: Response;
   try {
-    response = await fetchPublicUrl(url, {
+    response = await beforeDeadline(fetchPublicUrl(url, {
       method: "GET",
       timeoutMs: 8_000,
       headers: {
@@ -210,8 +235,11 @@ export async function fetchPublicImage(url: string): Promise<PublicImageResult> 
         "User-Agent":
           "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36",
       },
-    });
-  } catch {
+    }), deadline);
+  } catch (error) {
+    if (error instanceof DeadlineError) {
+      return { ok: false, status: 504, error: "Image took too long" };
+    }
     return { ok: false, status: 400, error: "URL is not allowed" };
   }
 
@@ -227,7 +255,14 @@ export async function fetchPublicImage(url: string): Promise<PublicImageResult> 
     return { ok: false, status: 415, error: "URL did not return an image" };
   }
 
-  const bytes = await readCapped(response, IMAGE_MAX_BYTES);
+  let bytes: Uint8Array | null;
+  try {
+    bytes = await beforeDeadline(readCapped(response, IMAGE_MAX_BYTES), deadline);
+  } catch (error) {
+    if (!(error instanceof DeadlineError)) throw error;
+    void response.body?.cancel().catch(() => {});
+    return { ok: false, status: 504, error: "Image took too long" };
+  }
   if (!bytes) {
     return { ok: false, status: 413, error: "Image is too large" };
   }

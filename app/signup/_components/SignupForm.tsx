@@ -14,6 +14,10 @@ import {
   authRevealClass,
   authSubmitClass,
 } from "@/components/auth/auth-field";
+import {
+  AuthDivider,
+  GoogleAuthButton,
+} from "@/components/auth/GoogleAuthButton";
 import { emailIssue, normalizeEmail } from "@/lib/auth-email";
 import { withAuthRedirect } from "@/lib/auth-redirect";
 import { authFailureMessage } from "@/lib/auth-form-error";
@@ -29,7 +33,8 @@ function emailAlreadyRegistered(message: string | null): boolean {
   return message?.trim().toLowerCase() === EMAIL_TAKEN;
 }
 
-export function SignupForm() {
+/** `googleEnabled` is false until GOOGLE_CLIENT_ID/SECRET are set on the server. */
+export function SignupForm({ googleEnabled = true }: { googleEnabled?: boolean } = {}) {
   const searchParams = useSearchParams();
   const redirectPath = safeRedirectPath(searchParams.get("redirect"));
 
@@ -139,6 +144,13 @@ export function SignupForm() {
           Start archiving links in high-fidelity.
         </p>
       </div>
+
+      {googleEnabled ? (
+        <>
+          <GoogleAuthButton label="Continue with Google" />
+          <AuthDivider />
+        </>
+      ) : null}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <label className="block space-y-1.5">

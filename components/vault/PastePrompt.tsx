@@ -155,6 +155,7 @@ export default function PastePrompt({
         <div
           className="mind-card-shell paste-prompt-dropzone group relative flex min-h-[10.5rem] flex-col items-center justify-center gap-3 overflow-hidden rounded-xl border border-dashed border-border-strong bg-transparent px-5 py-8 text-muted transition-[border-color,color,transform] duration-[var(--duration-press)] ease-[var(--ease-out)] hover:border-foreground/40 hover:text-foreground"
           data-status={phase === "idle" ? "idle" : "busy"}
+          data-dust-line
           onPointerMove={(e) => {
             applyShellStroke(e.currentTarget, e.clientX, e.clientY);
           }}
