@@ -79,6 +79,14 @@ export function useVaultLinks(
   );
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const scrollRootRef = useRef<HTMLDivElement | null>(null);
+  // The scroll box can be replaced (the feed's particle effect remounts it
+  // once the browser's support is known), so the infinite-scroll observer
+  // re-attaches whenever it changes.
+  const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null);
+  const attachScrollRoot = useCallback((node: HTMLDivElement | null) => {
+    scrollRootRef.current = node;
+    setScrollRoot(node);
+  }, []);
   const loadMoreLockRef = useRef(false);
   const [linksCache, setLinksCache] = useState<Record<string, LinkApiRow[]>>(
     () => ({
@@ -442,7 +450,7 @@ export function useVaultLinks(
         }
       },
       {
-        root: scrollRootRef.current,
+        root: scrollRoot,
         rootMargin: "200px",
       },
     );
@@ -452,7 +460,7 @@ export function useVaultLinks(
       if (baselineTimer !== null) clearTimeout(baselineTimer);
       observer.unobserve(currentSentinel);
     };
-  }, [hasMoreLinks, loadMoreLinks, sortedLinks.length]);
+  }, [hasMoreLinks, loadMoreLinks, sortedLinks.length, scrollRoot]);
 
   const inflightSaves = useRef(
     new Map<
@@ -537,6 +545,7 @@ export function useVaultLinks(
     hasMoreLinks,
     sentinelRef,
     scrollRootRef,
+    attachScrollRoot,
     linksCache,
     setLinksCache,
     sortedLinks,
