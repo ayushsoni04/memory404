@@ -1,0 +1,873 @@
+/*
+ * Page frame and dividers, after designeer.xyz:
+ * - hatched 16px gutters at both page edges, each with a solid 18% hairline
+ *   on its inner side;
+ * - every other divider is a 1px dashed line at 18% white;
+ * - section dividers inside the sidebar sit 10px in from the sides with 20px
+ *   above and below.
+ */
+:root {
+  --frame-line: rgb(255 255 255 / 0.18);
+  --frame-dash: 1px dashed var(--frame-line);
+  --frame-gutter: 16px;
+  --frame-hatch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Cpath d='M-1 1l2-2M0 6l6-6M5 7l2-2' stroke='white' stroke-opacity='0.06'/%3E%3C/svg%3E");
+}
+
+/* A dashed rule between sidebar sections. */
+.frame-divider {
+  align-self: stretch;
+  height: 0;
+  margin: 4px 10px;
+  border: 0;
+  border-top: var(--frame-dash);
+}
+
+@media (min-width: 64rem) {
+  /* Room for the gutters: 16px of hatch, then the usual 16px of air. */
+  .vault-shell {
+    position: relative;
+    padding-inline-start: var(--frame-gutter) !important;
+    padding-inline-end: calc(var(--frame-gutter) + var(--layout-pad)) !important;
+    border-inline: 0 !important;
+  }
+
+  .vault-shell::before,
+  .vault-shell::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: var(--frame-gutter);
+    z-index: 50;
+    pointer-events: none;
+    background: var(--frame-hatch);
+  }
+
+  .vault-shell::before {
+    left: 0;
+    border-right: 1px solid var(--frame-line);
+  }
+
+  .vault-shell::after {
+    right: 0;
+    border-left: 1px solid var(--frame-line);
+  }
+
+  /* Sidebar edge: dashed, like every inner divider. */
+  .vault-sidebar > div {
+    border-inline-end: var(--frame-dash) !important;
+  }
+
+  /* The readout strip's rule runs from the sidebar edge to the frame line. */
+  html .sig-feed-meta {
+    position: relative;
+    overflow: visible;
+    border-bottom: 0;
+  }
+
+  html .sig-feed-meta::after {
+    content: "";
+    position: absolute;
+    left: calc(-1 * var(--layout-gap-section));
+    right: calc(-1 * var(--layout-pad));
+    bottom: 0;
+    border-top: var(--frame-dash);
+    pointer-events: none;
+  }
+}
+
+/* Sidebar footer (profile) gets the dashed rule too. */
+.vault-sidebar .sidebar-footer {
+  border-top: var(--frame-dash);
+}
+
+/* Tighter card rhythm, about 10px like designeer's grid. */
+.mind-grid {
+  --mind-card-gap: 0.625rem;
+}
+
+/* ── Sidebar structure (designeer) ───────────────────────────────────── */
+
+/* Logo row: full-bleed and 52px tall, level with the feed strip. */
+.sidebar-head {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  height: 52px;
+  margin: calc(-1 * var(--layout-pad)) calc(-1 * var(--layout-pad)) 4px;
+  padding-inline: var(--layout-pad);
+  /* Meets the feed strip's rule so one dashed line runs across the top. */
+  border-bottom: var(--frame-dash);
+}
+
+.sidebar-blurb {
+  padding-inline: 8px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--foreground);
+}
+
+.sidebar-label {
+  padding-inline: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: rgb(139 139 146);
+}
+
+/* Footer: full-bleed dashed rule, like the head. */
+.vault-sidebar .sidebar-footer {
+  margin-inline: calc(-1 * var(--layout-pad));
+  padding-inline: var(--layout-pad);
+}
+
+/* Feed strip: 52px tall so its rule meets the sidebar head's. */
+@media (min-width: 40rem) {
+  html .sig-feed-meta {
+    display: flex;
+    align-items: center;
+    height: 52px;
+    margin-top: 0;
+    padding-bottom: 0;
+  }
+
+  html .sig-feed-meta > .sig-meta-row {
+    flex: 1;
+  }
+}
+
+/* ── Sidebar promo card ──────────────────────────────────────────────── */
+
+.sidebar-promo-card {
+  padding: 14px;
+  border-radius: 20px;
+  background: rgb(27 27 30 / 0.92);
+  border: 1px solid rgb(255 255 255 / 0.05);
+  animation: promo-in 260ms var(--ease-out) both;
+}
+
+@keyframes promo-in {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+
+.sidebar-promo-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: var(--frame-dash);
+  color: var(--muted);
+}
+
+.sidebar-promo-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 32px;
+  margin-top: 12px;
+  border-radius: 999px;
+  background: rgb(16 16 18);
+  box-shadow:
+    0 4px 12px rgb(0 0 0 / 0.4),
+    inset 0 1px 0 rgb(255 255 255 / 0.06);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--foreground);
+  transition: background-color 160ms var(--ease-out), scale 160ms var(--ease-out);
+}
+
+.sidebar-promo-cta:hover {
+  background: rgb(30 30 34);
+}
+
+.sidebar-promo-cta:active {
+  scale: 0.98;
+}
+
+.sidebar-promo-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.25);
+  transition: width 220ms var(--ease-out), background-color 160ms var(--ease-out);
+}
+
+.sidebar-promo-dot[aria-current="true"] {
+  width: 18px;
+  background: var(--foreground);
+}
+
+/* ── Cards (designeer) ───────────────────────────────────────────────── */
+
+:root,
+html[data-art="signal"] {
+  --mind-card-radius: 20px !important;
+}
+
+.card-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 7rem);
+  height: 30px;
+  padding: 0 11px 0 5px;
+  border-radius: 999px;
+  background: rgb(18 18 20 / 0.62);
+  backdrop-filter: blur(10px);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  font-size: 12px;
+  font-weight: 500;
+  color: rgb(250 250 250);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-promo-card {
+    animation: none;
+  }
+}
+
+/* ── Spacing and chips (designeer) ──────────────────────────────────────
+ * 13px sentence-case labels on 26px pills, no outlines; idle pills are bare
+ * text, hover and the active one get a soft fill. Gaps follow a 4/8/10/16 step.
+ */
+@media (min-width: 40rem) {
+  html .vault-pill,
+  html button[aria-controls="sort-links-list"] {
+    height: 26px !important;
+    padding-inline: 11px !important;
+    border-color: transparent !important;
+    font-family: var(--font-display), ui-sans-serif, sans-serif !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    letter-spacing: 0 !important;
+    text-transform: none !important;
+    -webkit-font-smoothing: antialiased !important;
+  }
+
+  html .vault-pill:not(.bg-pill-active),
+  html button[aria-controls="sort-links-list"] {
+    background-color: transparent !important;
+    color: rgb(168 168 173) !important;
+  }
+
+  html .vault-pill:not(.bg-pill-active):hover,
+  html button[aria-controls="sort-links-list"]:hover {
+    background-color: rgb(255 255 255 / 0.06) !important;
+    color: rgb(250 250 250) !important;
+  }
+
+  html .vault-pill.bg-pill-active {
+    background-color: rgb(255 255 255 / 0.1) !important;
+    color: rgb(250 250 250) !important;
+  }
+
+  html [data-pill-row] {
+    gap: 4px !important;
+  }
+}
+
+/* Card captions: one quiet line, 8px under the image. */
+.mind-card-title {
+  margin-top: 8px !important;
+  font-size: 13px !important;
+  line-height: 1.45 !important;
+  color: rgb(250 250 250 / 0.82) !important;
+}
+
+/* The feed's readout words are gone; the 52px bar stays for the top rule. */
+html .sig-feed-meta > .sig-meta-row {
+  visibility: hidden;
+}
+
+/* ── Card captions only on hover (designeer) ─────────────────────────────
+ * Nothing is written under the cards. On hover the title (and note) fades in
+ * over the bottom of the image on a soft dark gradient, above the source pill.
+ */
+.mind-card {
+  position: relative;
+}
+
+.mind-card .mind-card-caption {
+  position: absolute;
+  inset-inline: 0;
+  bottom: var(--mind-card-gap, 0.625rem);
+  z-index: 2;
+  padding: 56px 14px 50px;
+  border-radius: 0 0 var(--mind-card-radius) var(--mind-card-radius);
+  background: linear-gradient(to top, rgb(0 0 0 / 0.78), rgb(0 0 0 / 0.42) 55%, transparent);
+  pointer-events: none;
+  opacity: 0;
+  translate: 0 6px;
+  transition:
+    opacity 180ms var(--ease-out),
+    translate 220ms var(--ease-out);
+}
+
+.mind-card:hover .mind-card-caption,
+.mind-card:focus-within .mind-card-caption {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.mind-card .mind-card-caption .mind-card-title {
+  margin-top: 0 !important;
+  padding-inline: 0 !important;
+  font-weight: 500;
+  color: rgb(255 255 255) !important;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.mind-card .mind-card-caption p + p {
+  padding-inline: 0 !important;
+  color: rgb(255 255 255 / 0.72) !important;
+}
+
+/* Touch screens can't hover: keep a compact caption visible. */
+@media (hover: none) {
+  .mind-card .mind-card-caption {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mind-card .mind-card-caption {
+    transition: none;
+  }
+}
+
+/* ── Edge spacing (designeer) ────────────────────────────────────────────
+ * 16px from each dividing line to the content, ~10px between cards in every
+ * grid size.
+ */
+.mind-grid,
+.mind-grid[data-grid-size] {
+  --mind-card-gap: 10px !important;
+}
+
+@media (min-width: 64rem) {
+  .vault-shell {
+    column-gap: 16px !important;
+    padding-inline-end: var(--frame-gutter) !important;
+  }
+
+  /* The strip's rule now ends where the main column ends: on the frame line. */
+  html .sig-feed-meta::after {
+    left: -16px;
+    right: 0;
+  }
+}
+
+/* ── Feed layout (designeer /finds) ──────────────────────────────────────
+ * A narrower 208px sidebar; in the feed, a centred hero (title plus counter)
+ * with plenty of air, then the chip row, which sticks once the hero scrolls
+ * away, and the grid 16px in from every line.
+ */
+@media (min-width: 64rem) {
+  :root {
+    --sidebar-w: 208px;
+  }
+}
+
+html .vault-header.feed-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  margin: 0;
+  padding: 44px var(--layout-pad) 28px 0;
+  text-align: center;
+}
+
+@media (min-width: 40rem) {
+  html .vault-header.feed-hero {
+    padding-top: 52px;
+    padding-bottom: 36px;
+  }
+}
+
+html .feed-hero-title {
+  width: 100%;
+  max-width: 40rem;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 40rem) {
+  html .feed-hero-title {
+    font-size: 28px;
+  }
+}
+
+.feed-hero-count {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* Chip row: 16px above, 12px below, like designeer's filter bar. */
+.feed-sticky-bar {
+  padding-top: 4px;
+}
+
+/* ── Name pill (designeer) ───────────────────────────────────────────────
+ * Each card is named by a dark glass pill at its foot: round site icon, then
+ * the link's own name in bold white. The hover caption only adds the note.
+ */
+.mind-card .card-source {
+  gap: 7px;
+  max-width: calc(100% - 24px);
+  height: 32px;
+  padding: 0 13px 0 5px;
+  background: rgb(20 20 22 / 0.7);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.mind-card .card-source:not(:has(img)) {
+  padding-inline-start: 13px;
+}
+
+.card-source-name {
+  min-width: 0;
+}
+
+.mind-card .mind-card-caption p {
+  padding-inline: 0 !important;
+  color: rgb(255 255 255 / 0.78) !important;
+}
+
+/* The note sits above the name pill instead of over it: no gradient of its
+ * own (the card's hover scrim already darkens the image), so the pill stays
+ * fully visible on hover. */
+.mind-card .mind-card-caption {
+  bottom: calc(var(--mind-card-gap, 10px) + 52px);
+  padding: 0 16px;
+  background: none;
+  border-radius: 0;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.6);
+}
+
+/* Title and counter share one line, centred together. */
+html .vault-header.feed-hero {
+  flex-direction: row;
+  justify-content: center;
+  gap: 14px;
+}
+
+html .feed-hero-title {
+  width: auto;
+  flex: 0 1 auto;
+}
+
+/* ── Name pill: icon at rest, name on hover ──────────────────────────────
+ * At rest the pill is just the round site icon. Hovering the card slides the
+ * name out beside it, cut to about 15 characters.
+ */
+.mind-card .card-source {
+  gap: 0;
+  padding: 0 5px;
+  transition:
+    padding 260ms var(--ease-out),
+    gap 260ms var(--ease-out),
+    opacity 180ms var(--ease-out);
+}
+
+.mind-card .card-source-name {
+  display: block;
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transition:
+    max-width 300ms var(--ease-out),
+    opacity 180ms var(--ease-out);
+}
+
+/* Without an icon there is nothing to show at rest. */
+.mind-card .card-source:not(:has(img)) {
+  opacity: 0;
+}
+
+.mind-card:hover .card-source,
+.mind-card:focus-within .card-source {
+  gap: 7px;
+  padding-inline-end: 13px;
+  opacity: 1;
+}
+
+.mind-card:hover .card-source:not(:has(img)),
+.mind-card:focus-within .card-source:not(:has(img)) {
+  padding-inline-start: 13px;
+}
+
+.mind-card:hover .card-source-name,
+.mind-card:focus-within .card-source-name {
+  max-width: 15ch;
+  opacity: 1;
+}
+
+/* Touch screens can't hover: show the name all the time. */
+@media (hover: none) {
+  .mind-card .card-source {
+    gap: 7px;
+    padding-inline-end: 13px;
+    opacity: 1;
+  }
+
+  .mind-card .card-source-name {
+    max-width: 15ch;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mind-card .card-source,
+  .mind-card .card-source-name {
+    transition: none;
+  }
+}
+
+/* Title at the left edge of the grid, counter at the right edge. */
+html .vault-header.feed-hero {
+  justify-content: space-between;
+  text-align: start;
+}
+
+/* No top strip or dashed rule over the feed; the hero starts near the top. */
+html #vault-feed > .sig-feed-meta {
+  display: none !important;
+}
+
+html .vault-header.feed-hero {
+  padding-top: 28px;
+  padding-bottom: 24px;
+}
+
+/* Card edges: one clean edge. The outer 1px ring and the shell's fill used to
+ * peek out around the image's rounded corners as a second, offset line. Now
+ * the shell is bare and a faint hairline is drawn inside the image itself. */
+html .mind-card-shell {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.mind-card-preview::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07);
+  pointer-events: none;
+}
+
+/* The chip bar is clear while it sits under the hero, so there is no visible
+ * box where its painted backdrop starts. Its backdrop (and the fade under it)
+ * only comes in as the hero scrolls away and the bar sticks. */
+html #vault-feed .feed-sticky-bar {
+  background: transparent !important;
+}
+
+html #vault-feed .feed-sticky-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--sig-backdrop, var(--background));
+  background-attachment: fixed;
+  opacity: 0;
+}
+
+@supports (animation-timeline: scroll()) {
+  html #vault-feed .feed-sticky-bar::before,
+  html #vault-feed .feed-sticky-bar::after {
+    animation: feed-bar-in linear both;
+    animation-timeline: scroll(nearest block);
+    animation-range: 40px 110px;
+  }
+}
+
+@supports not (animation-timeline: scroll()) {
+  html #vault-feed .feed-sticky-bar::before {
+    opacity: 1;
+  }
+}
+
+@keyframes feed-bar-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Add-link card: its dashed outline follows the card's own rounded corners
+ * instead of being clipped by them. */
+.mind-card-shell > div.overflow-hidden,
+.mind-card-shell > div.overflow-hidden > * > button.border-dashed,
+.mind-card-shell button.border-dashed {
+  border-radius: var(--mind-card-radius) !important;
+}
+
+/* Copy and open buttons wear the same dark glass as the name pill and star. */
+html .mind-card .mind-card-action {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  border: 0;
+  background: rgb(20 20 22 / 0.7);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  color: rgb(250 250 250);
+}
+
+html .mind-card .mind-card-action:hover {
+  background: rgb(36 36 40 / 0.85);
+}
+
+html .mind-card .mind-card-actions {
+  --mind-card-action-size: 32px;
+}
+
+/* The glass rule above pins both buttons to 32px, which out-ranks the
+ * "Copied" expansion in globals.css. Let the copy button grow again into a
+ * pill with the tick and label, and ease its width there and back. */
+html .mind-card .mind-card-copy {
+  interpolate-size: allow-keywords;
+  transition:
+    margin-right var(--mind-card-action-dur) var(--ease-out),
+    transform var(--mind-card-action-dur) var(--ease-out),
+    opacity var(--mind-card-action-dur) var(--ease-out),
+    width 240ms var(--ease-out),
+    padding-inline 240ms var(--ease-out),
+    background-color var(--duration-press) var(--ease-out);
+}
+
+html .mind-card .mind-card-copy[data-copied="true"],
+html .mind-card .mind-card-copy[data-failed="true"] {
+  width: auto;
+  padding-inline: 10px 12px;
+}
+
+/* ── Sidebar Browse list (designeer) ─────────────────────────────────────
+ * "Browse" label, then 29px rows: 18px line icon and 14px label, muted at
+ * rest, white for the current page. */
+.sidebar-browse {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.sidebar-browse ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sidebar-browse-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 30px;
+  padding-inline: 8px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: rgb(168 168 173);
+  transition:
+    color 160ms var(--ease-out),
+    background-color 160ms var(--ease-out);
+}
+
+.sidebar-browse-link:hover {
+  color: var(--foreground);
+  background: rgb(255 255 255 / 0.04);
+}
+
+.sidebar-browse-link[aria-current="page"] {
+  color: var(--foreground);
+}
+
+.sidebar-browse-link:focus-visible {
+  outline: 2px solid color-mix(in oklch, var(--focus) 60%, transparent);
+  outline-offset: 1px;
+}
+
+/* The feed column doesn't clip on wide screens, so the top bar's dashed rule
+ * reaches the hatched gutters' hairlines instead of stopping at the column. */
+@media (min-width: 64rem) {
+  html .vault-shell [data-vault-column="feed"] {
+    overflow: visible;
+  }
+}
+
+/* Full-size screens: the whole frame, hatched gutters included, sits 56px in
+ * from each side of the window, and each hatched gutter gets a hairline on
+ * its outer side too, so it reads as a closed strip. Below 1400px (phones,
+ * tablets, an iPad Pro in landscape) the gutters stay on the window's edges. */
+@media (min-width: 87.5rem) {
+  html .vault-shell {
+    width: calc(100% - 112px);
+  }
+
+  html .vault-shell::before {
+    border-left: 1px solid var(--frame-line);
+  }
+
+  html .vault-shell::after {
+    border-right: 1px solid var(--frame-line);
+  }
+}
+
+/* Top-bar layout has one grid column, but the feed column is placed in
+ * column 2 (for the sidebar layout), which made an implicit, content-sized
+ * track. Span the real one so the feed's width never depends on its content. */
+@media (min-width: 64rem) {
+  html .vault-shell[data-layout="bar"] [data-vault-column="feed"] {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Press dust round the cards (CardParticles): one fixed sheet over the page,
+ * under the top bar and any dialog. */
+.card-particles {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+
+/* A dashed card outline (Add link, the empty-feed drop zone) hands over to
+ * the press dust. The dashes are drawn by ::before so they can be masked
+ * without hiding the label: CardParticles sets --dust-from / --dust-span every
+ * frame, a conic wedge from the box centre, so the dashes disappear exactly
+ * behind the two running fronts, corners included, until none are left. When
+ * the pass ends the wedge eases shut and the dashes grow back. */
+@property --dust-from {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+
+@property --dust-span {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+
+[data-dust-line] {
+  position: relative;
+  border-color: transparent !important;
+  transition:
+    --dust-from 520ms var(--ease-out, ease-out) 180ms,
+    --dust-span 520ms var(--ease-out, ease-out) 180ms;
+}
+
+[data-dust-line]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px dashed var(--border-strong);
+  border-radius: inherit;
+  pointer-events: none;
+  transition: border-color var(--duration-press, 120ms) var(--ease-out, ease-out);
+  -webkit-mask: conic-gradient(from var(--dust-from), transparent 0deg var(--dust-span), #000 0deg);
+  mask: conic-gradient(from var(--dust-from), transparent 0deg var(--dust-span), #000 0deg);
+}
+
+[data-dust-line]:hover::before,
+.mind-card-shell:hover [data-dust-line]::before {
+  border-color: color-mix(in oklab, var(--foreground) 40%, transparent);
+}
+
+/* JS drives the wedge while the dust runs; no easing to lag behind it. */
+[data-dust] [data-dust-line],
+[data-dust][data-dust-line] {
+  transition: none;
+}
+
+/* The dust replaces the pointer spotlight on the edge, which would otherwise
+ * keep a solid bright stretch of border (usually a corner) on screen. */
+.mind-card-shell[data-dust] > .mind-card-stroke {
+  opacity: 0 !important;
+}
+
+/*
+ * Bottom overflow, after interfaces.rauno.me: content fades and blurs as it
+ * leaves the bottom of the feed. The mask fades the cards into whatever is
+ * behind them (the sky); the four bands build a progressive blur, each one
+ * stronger and confined to a lower slice so the blur ramps up toward the edge.
+ */
+.feed-scroller {
+  --feed-edge: 96px;
+  /* The scrollbar shouldn't fade with the content. */
+  mask-size: calc(100% - 12px) 100%, 12px 100%;
+  mask-repeat: no-repeat;
+  mask-position: 0 0, 100% 0;
+  mask-image:
+    linear-gradient(to bottom, #000 calc(100% - var(--feed-edge)), transparent 100%),
+    linear-gradient(#000, #000);
+}
+
+.feed-edge-blur {
+  position: absolute;
+  left: 0;
+  right: 12px; /* leave the scrollbar sharp */
+  bottom: 0;
+  height: 96px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.feed-edge-blur > span {
+  position: absolute;
+  inset: 0;
+}
+
+.feed-edge-blur > span:nth-child(1) {
+  backdrop-filter: blur(1px);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 25%, #000 50%, transparent 75%);
+}
+.feed-edge-blur > span:nth-child(2) {
+  backdrop-filter: blur(2px);
+  mask-image: linear-gradient(to bottom, transparent 25%, #000 50%, #000 75%, transparent 100%);
+}
+.feed-edge-blur > span:nth-child(3) {
+  backdrop-filter: blur(4px);
+  mask-image: linear-gradient(to bottom, transparent 50%, #000 75%, #000 100%);
+}
+.feed-edge-blur > span:nth-child(4) {
+  backdrop-filter: blur(8px);
+  mask-image: linear-gradient(to bottom, transparent 75%, #000 100%);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .feed-edge-blur {
+    display: none;
+  }
+}

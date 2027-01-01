@@ -1,0 +1,163 @@
+/*
+ * Dashboard glitches, set by DashboardGlitch as [data-glitch="<mode>"].
+ * Same vocabulary as the brain's: tear, RGB split, invert, scanlines, crunch,
+ * blackout, neon. Every keyframe step is a hard cut (steps), never a tween,
+ * and only transform/filter/clip-path/mask/opacity change, so layout holds.
+ */
+
+[data-glitch] {
+  --g-cyan: #00f0ff;
+  --g-magenta: #ff2bd6;
+  animation-duration: var(--g-dur, 200ms);
+  animation-timing-function: steps(1, end);
+  animation-fill-mode: both;
+  will-change: transform, filter;
+}
+
+/* Tear: bands of the element cut out and thrown sideways. */
+[data-glitch="tear"] {
+  animation-name: g-tear;
+}
+@keyframes g-tear {
+  0% {
+    clip-path: inset(12% 0 58% 0);
+    transform: translateX(var(--g-dx));
+  }
+  25% {
+    clip-path: inset(48% 0 18% 0);
+    transform: translateX(calc(var(--g-dx) * -1));
+  }
+  50% {
+    clip-path: inset(0 0 72% 0);
+    transform: translateX(calc(var(--g-dx) * 0.5));
+  }
+  75% {
+    clip-path: inset(66% 0 4% 0);
+    transform: translateX(calc(var(--g-dx) * -0.7));
+  }
+  100% {
+    clip-path: none;
+    transform: none;
+  }
+}
+
+/* RGB split: magenta and cyan ghosts either side, jumping. */
+[data-glitch="rgb"] {
+  animation-name: g-rgb;
+}
+@keyframes g-rgb {
+  0% {
+    filter: drop-shadow(calc(var(--g-dx) * -1) 0 var(--g-magenta))
+      drop-shadow(var(--g-dx) 0 var(--g-cyan));
+  }
+  33% {
+    filter: drop-shadow(var(--g-dx) 0 var(--g-magenta))
+      drop-shadow(calc(var(--g-dx) * -0.6) 1px var(--g-cyan));
+    transform: translateX(2px);
+  }
+  66% {
+    filter: drop-shadow(calc(var(--g-dx) * -0.4) -1px var(--g-magenta))
+      drop-shadow(calc(var(--g-dx) * 1.2) 0 var(--g-cyan));
+    transform: translateX(-2px);
+  }
+  100% {
+    filter: none;
+    transform: none;
+  }
+}
+
+/* Invert: the colours flip to a hot negative. */
+[data-glitch="invert"] {
+  animation-name: g-invert;
+}
+@keyframes g-invert {
+  0% {
+    filter: invert(1) hue-rotate(var(--g-hue)) saturate(3);
+  }
+  60% {
+    filter: invert(1) hue-rotate(calc(var(--g-hue) + 120deg)) saturate(4) contrast(1.4);
+  }
+  100% {
+    filter: none;
+  }
+}
+
+/* Scanlines: every other row drops out, tinted neon. */
+[data-glitch="scan"] {
+  animation-name: g-scan;
+}
+@keyframes g-scan {
+  0% {
+    -webkit-mask-image: repeating-linear-gradient(to bottom, #000 0 2px, transparent 2px 4px);
+    mask-image: repeating-linear-gradient(to bottom, #000 0 2px, transparent 2px 4px);
+    filter: sepia(1) saturate(7) hue-rotate(var(--g-hue)) brightness(1.25);
+  }
+  50% {
+    -webkit-mask-image: repeating-linear-gradient(to bottom, transparent 0 1px, #000 1px 3px);
+    mask-image: repeating-linear-gradient(to bottom, transparent 0 1px, #000 1px 3px);
+    transform: translateY(1px);
+  }
+  100% {
+    -webkit-mask-image: none;
+    mask-image: none;
+    filter: none;
+    transform: none;
+  }
+}
+
+/* Crunch: a skewed, blown-out frame, like a decoder choking. */
+[data-glitch="crunch"] {
+  animation-name: g-crunch;
+}
+@keyframes g-crunch {
+  0% {
+    transform: skewX(-8deg) scaleY(0.96);
+    filter: contrast(3) saturate(0) brightness(1.2);
+  }
+  40% {
+    transform: skewX(6deg) translateX(var(--g-dx));
+    filter: contrast(4) saturate(5) hue-rotate(var(--g-hue));
+  }
+  100% {
+    transform: none;
+    filter: none;
+  }
+}
+
+/* Blackout: the signal drops. */
+[data-glitch="blackout"] {
+  animation-name: g-blackout;
+}
+@keyframes g-blackout {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+/* Neon: a flat neon tint, flickering once. */
+[data-glitch="neon"] {
+  animation-name: g-neon;
+}
+@keyframes g-neon {
+  0% {
+    filter: sepia(1) saturate(9) hue-rotate(var(--g-hue)) brightness(1.3);
+  }
+  45% {
+    filter: none;
+  }
+  60% {
+    filter: sepia(1) saturate(9) hue-rotate(calc(var(--g-hue) + 160deg)) brightness(1.4);
+  }
+  100% {
+    filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-glitch] {
+    animation: none;
+  }
+}

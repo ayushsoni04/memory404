@@ -1,12 +1,130 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+
+const canvasDimensionLimits = new WeakMap<WebGLRenderingContext | WebGL2RenderingContext, number>();
+
+/** Keep the existing DPR budget, then account for browser pinch zoom. */
+function getCanvasPixelRatio(
+  element: HTMLElement,
+  context?: WebGLRenderingContext | WebGL2RenderingContext,
+): number {
+  const scale = window.visualViewport?.scale || 1;
+  const requested = Math.min(window.devicePixelRatio || 1, 2) * scale;
+  const width = Math.max(element.clientWidth, 1);
+  const height = Math.max(element.clientHeight, 1);
+  let maxDimension = 8192;
+  if (context) {
+    let limit = canvasDimensionLimits.get(context);
+    if (limit === undefined) {
+      limit = Math.min(
+        maxDimension,
+        context.getParameter(context.MAX_TEXTURE_SIZE),
+        context.getParameter(context.MAX_RENDERBUFFER_SIZE),
+      );
+      canvasDimensionLimits.set(context, limit);
+    }
+    maxDimension = limit;
+  }
+  // Rendering the full element preserves its CSS position and native input
+  // geometry while panning. Bound allocations when zooming large canvases.
+  return Math.min(
+    requested,
+    maxDimension / Math.max(width, height),
+    Math.sqrt(16_777_216 / (width * height)),
+  );
+}
+
+/** Pinch zoom changes visualViewport without resizing the element's CSS box. */
+function createCanvasResizeObserver(onResize: () => void) {
+  const viewport = window.visualViewport;
+  let frame = 0;
+  let disconnected = false;
+  const schedule = () => {
+    if (frame || disconnected) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      onResize();
+    });
+  };
+  const observer = new ResizeObserver(schedule);
+  window.addEventListener("resize", schedule, { passive: true });
+  viewport?.addEventListener("resize", schedule, { passive: true });
+  return {
+    observe(element: Element, options?: ResizeObserverOptions) {
+      observer.observe(element, options);
+    },
+    unobserve(element: Element) {
+      observer.unobserve(element);
+    },
+    disconnect() {
+      disconnected = true;
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", schedule);
+      viewport?.removeEventListener("resize", schedule);
+    },
+  };
+}
+
+type HtmlInCanvasContext = CanvasRenderingContext2D & {
+  drawElementImage: (element: Element, x: number, y: number) => DOMMatrix | void;
+};
+
+type HtmlInCanvasElement = HTMLCanvasElement & {
+  updateElementGeometry?: (
+    element: Element,
+    options: { canvasTransform: DOMMatrix },
+  ) => void;
+};
+
+/**
+ * Android can expose the API, but renderer crashes were reported on effect
+ * pages (issue #50). A process crash cannot be caught in JavaScript. Keep
+ * Android on the DOM/overlay fallback until native capture is validated there.
+ * Neither Chrome's flag nor its default-on support (Chrome 157+) may bypass it.
+ */
+function isHtmlInCanvasBlocked(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const platform = (navigator as Navigator & {
+    userAgentData?: { platform?: string };
+  }).userAgentData?.platform;
+  return platform === "Android" || /Android/i.test(navigator.userAgent);
+}
+
+/** Configure the capture subtree for both generations of the experimental API. */
+function prepareHtmlInCanvas(source: HTMLCanvasElement, content: HTMLElement) {
+  if ("content" in source) {
+    source.setAttribute("content", "drawable");
+    content.setAttribute("drawable", "");
+  } else {
+    source.setAttribute("layoutsubtree", "");
+  }
+}
+
+/** Capture pixels and keep the native DOM hit-test region aligned with them. */
+function drawHtmlInCanvas(
+  source: HTMLCanvasElement,
+  context: CanvasRenderingContext2D,
+  content: HTMLElement,
+) {
+  const transform = (context as HtmlInCanvasContext).drawElementImage(content, 0, 0);
+  const canvas = source as HtmlInCanvasElement;
+  // Chrome 154 decoupled geometry from drawing before enabling automatic 2D
+  // synchronization. Older versions have no update method; newer versions
+  // synchronize automatically and return void. Use the returned matrix as-is:
+  // drawElementImage already accounts for the canvas's pixel density.
+  if (transform && typeof canvas.updateElementGeometry === "function") {
+    canvas.updateElementGeometry(content, { canvasTransform: transform });
+  }
+}
 
 export interface ParticleScrollOptions {
   /** Viewport fraction of the formation line. Content assembles as it scrolls up past this line and dissolves back below it. */
@@ -117,7 +235,9 @@ void main () {
   float t = clamp((p - d) / max(1.0 - d, 1e-3), 0.0, 1.0);
   float vis = step(0.9995, t) * step(px.x, uMaxX * uRes.x);
   vec4 tex = texture(uContent, vec2(vUv.x, 1.0 - vUv.y));
-  outColor = vec4(mix(uBg, tex.rgb, vis * tex.a), uCover);
+  // memory404 patch: transparent where nothing has formed (instead of
+  // covering with the parent's background), so the page behind shows through.
+  outColor = vec4(tex.rgb, vis * tex.a * uCover);
 }`;
 
 const POINT_VERT = `#version 300 es
@@ -231,7 +351,7 @@ void main () {
 }`;
 
 export function supportsHtmlInCanvas(): boolean {
-  if (typeof document === "undefined") return false;
+  if (typeof document === "undefined" || isHtmlInCanvasBlocked()) return false;
   const probe = document.createElement("canvas") as PaintableCanvas;
   const ctx = probe.getContext("2d") as ElementImageContext | null;
   return Boolean(
@@ -248,6 +368,20 @@ export function createParticleScroll(
   const config = { ...DEFAULTS, ...options };
   const { source, content, output } = elements;
 
+  const sourceCtx = source.getContext("2d") as ElementImageContext | null;
+  const paintable = source as PaintableCanvas;
+  const htmlInCanvas = Boolean(
+    !isHtmlInCanvasBlocked() &&
+    source.contains(content) &&
+    sourceCtx &&
+    typeof sourceCtx.drawElementImage === "function" &&
+    typeof paintable.requestPaint === "function",
+  );
+
+  // No particle renderer is available without a DOM capture. Leave the plain
+  // HTML fallback to the browser without creating a GPU overlay.
+  if (!htmlInCanvas) return null;
+
   const gl = output.getContext("webgl2", {
     alpha: true,
     depth: false,
@@ -257,13 +391,7 @@ export function createParticleScroll(
   });
   if (!gl || gl.isContextLost()) return null;
 
-  const sourceCtx = source.getContext("2d") as ElementImageContext | null;
-  const paintable = source as PaintableCanvas;
-  const htmlInCanvas = Boolean(
-    sourceCtx &&
-    typeof sourceCtx.drawElementImage === "function" &&
-    typeof paintable.requestPaint === "function",
-  );
+  prepareHtmlInCanvas(source, content);
 
   let contentDirty = false;
   let wake = () => {};
@@ -272,7 +400,7 @@ export function createParticleScroll(
     paintable.onpaint = () => {
       try {
         sourceCtx!.reset();
-        sourceCtx!.drawElementImage!(content, 0, 0);
+        drawHtmlInCanvas(source, sourceCtx!, content);
         contentDirty = true;
         wake();
       } catch {}
@@ -386,7 +514,7 @@ export function createParticleScroll(
   }
 
   function syncCanvasSize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = getCanvasPixelRatio(output, gl!);
     const width = Math.max(1, Math.round(output.clientWidth * dpr));
     const height = Math.max(1, Math.round(output.clientHeight * dpr));
     if (output.width !== width || output.height !== height) {
@@ -398,11 +526,11 @@ export function createParticleScroll(
       Math.max(0.05, content.clientWidth / Math.max(output.clientWidth, 1)),
     );
     if (htmlInCanvas) {
-      const cssWidth = Math.max(1, Math.round(source.clientWidth));
-      const cssHeight = Math.max(1, Math.round(source.clientHeight));
-      if (source.width !== cssWidth * dpr || source.height !== cssHeight * dpr) {
-        source.width = cssWidth * dpr;
-        source.height = cssHeight * dpr;
+      const sourceWidth = Math.max(1, Math.round(source.clientWidth * dpr));
+      const sourceHeight = Math.max(1, Math.round(source.clientHeight * dpr));
+      if (source.width !== sourceWidth || source.height !== sourceHeight) {
+        source.width = sourceWidth;
+        source.height = sourceHeight;
       }
       paintable.requestPaint!();
     }
@@ -553,8 +681,10 @@ export function createParticleScroll(
     gl!.blendFuncSeparate(
       gl!.SRC_ALPHA,
       gl!.ONE_MINUS_SRC_ALPHA,
-      gl!.ZERO,
+      // memory404 patch: grains add their own alpha (the base pass is now
+      // transparent where they fly).
       gl!.ONE,
+      gl!.ONE_MINUS_SRC_ALPHA,
     );
     gl!.useProgram(points.program);
     gl!.bindVertexArray(pointVao);
@@ -658,7 +788,7 @@ export function createParticleScroll(
   }
   motionQuery.addEventListener("change", onMotionChange);
 
-  const observer = new ResizeObserver(() => {
+  const observer = createCanvasResizeObserver(() => {
     syncCanvasSize();
     start();
   });
@@ -673,6 +803,13 @@ export function createParticleScroll(
 
   return {
     setOptions(next) {
+      if (
+        !Object.entries(next).some(
+          ([key, value]) =>
+            config[key as keyof ParticleScrollOptions] !== value,
+        )
+      )
+        return;
       Object.assign(config, next);
       start();
     },
@@ -707,7 +844,10 @@ export interface ParticleScrollProps extends ParticleScrollOptions {
   children: ReactNode;
   className?: string;
   style?: React.CSSProperties;
-  /** Ref to the internal scrollable content element (for IntersectionObserver, etc.). */
+  /**
+   * memory404 patch: receives the internal scrolling element (it remounts
+   * when html-in-canvas support is detected after hydration).
+   */
   contentRef?: React.Ref<HTMLDivElement | null>;
 }
 
@@ -733,10 +873,15 @@ export function ParticleScroll({
   const [initialOptions] = useState(options);
   const [failed, setFailed] = useState(false);
 
-  const setContentNode = (node: HTMLDivElement | null) => {
-    contentRef.current = node;
-    assignRef(contentRefProp, node);
-  };
+  // Stable, so React doesn't detach and reattach it on every render (which
+  // would loop when the caller's ref sets state).
+  const setContentNode = useCallback(
+    (node: HTMLDivElement | null) => {
+      contentRef.current = node;
+      assignRef(contentRefProp, node);
+    },
+    [contentRefProp],
+  );
 
   const supported = useSyncExternalStore(
     emptySubscribe,
@@ -765,13 +910,6 @@ export function ParticleScroll({
     instanceRef.current?.setOptions(options);
   });
 
-  const contentStyle: React.CSSProperties = {
-    position: "relative",
-    width: "100%",
-    height: "100%",
-    overflow: "auto",
-  };
-
   return (
     <div className={className} style={{ position: "relative", ...style }}>
       <canvas
@@ -781,18 +919,36 @@ export function ParticleScroll({
         suppressHydrationWarning
         style={
           native
-            ? { position: "absolute", inset: 0, width: "100%", height: "100%" }
+            ? // memory404 patch: the output canvas no longer covers this
+              // one, so hide it; its children still lay out and take input.
+              { position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0 }
             : { display: "none" }
         }
       >
         {native ? (
-          <div ref={setContentNode} style={contentStyle}>
+          <div
+            ref={setContentNode}
+            style={{
+              position: "relative",
+              width: "100%",
+              height: "100%",
+              overflow: "auto",
+            }}
+          >
             {children}
           </div>
         ) : null}
       </canvas>
       {!native ? (
-        <div ref={setContentNode} style={contentStyle}>
+        <div
+          ref={setContentNode}
+          style={{
+            position: "relative",
+            width: "100%",
+            height: "100%",
+            overflow: "auto",
+          }}
+        >
           {children}
         </div>
       ) : null}
@@ -800,6 +956,7 @@ export function ParticleScroll({
         ref={outputRef}
         aria-hidden
         style={{
+          display: native ? "block" : "none",
           position: "absolute",
           inset: 0,
           width: "100%",

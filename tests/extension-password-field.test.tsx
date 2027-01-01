@@ -75,11 +75,14 @@ describe("extension password field", () => {
       .trim()
       .split("\n")
       .filter(Boolean);
-    expect(names).toContain("overlay.js");
-    expect(names).toContain("manifest.json");
+    // The zip holds a single dist/ folder, so it unzips to something you can
+    // point "Load unpacked" at.
+    expect(names).toContain("dist/overlay.js");
+    expect(names).toContain("dist/manifest.json");
     for (const name of names) {
+      if (name.endsWith("/")) continue;
       const packed = execFileSync("unzip", ["-p", zip, name]);
-      expect(Buffer.compare(packed, readFileSync(`extension/dist/${name}`))).toBe(0);
+      expect(Buffer.compare(packed, readFileSync(`extension/${name}`))).toBe(0);
     }
     const overlay = readFileSync("extension/dist/overlay.js", "utf8");
     expect(overlay).toContain("Show password");

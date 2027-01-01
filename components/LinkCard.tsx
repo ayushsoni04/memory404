@@ -2,13 +2,13 @@
 
 import { memo, useRef, useState } from "react";
 import { AppLoader } from "@/components/AppLoader";
-import DitheredPreview from "@/components/vault/DitheredPreview";
 import { FaviconImage } from "@/components/vault/FaviconImage";
 import MindCardActions from "@/components/vault/MindCardActions";
 import { nextCardPreview } from "@/components/vault/preview-fallback";
 import {
   googleFaviconUrl,
   linkHostname,
+  placeholderImageFor,
   requiresLoginPlaceholder,
   type LinkApiRow,
 } from "@/lib/links";
@@ -28,6 +28,28 @@ type Props = {
   /** When provided the card becomes draggable and fires this callback on dragStart. */
   onDragToTrash?: (linkId: string) => void;
 };
+
+/** Hosts that answer CORS requests (Access-Control-Allow-Origin: *). */
+const CORS_IMAGE_HOSTS = new Set(["res.cloudinary.com", "cloudinary-res.cloudinary.com"]);
+
+/**
+ * The feed's particle effect paints cards through html-in-canvas, which only
+ * draws images that are same-origin or loaded with CORS. Relative URLs are
+ * ours; Cloudinary is loaded with CORS (when `cors` is allowed); any other
+ * absolute URL goes through our image proxy. Pure, so server and client agree.
+ */
+function canvasSafeImage(
+  src: string | undefined,
+  { cors = true }: { cors?: boolean } = {},
+): { src: string | undefined; cors: boolean } {
+  if (!src || !/^https?:\/\//i.test(src)) return { src, cors: false };
+  try {
+    if (cors && CORS_IMAGE_HOSTS.has(new URL(src).hostname)) return { src, cors: true };
+  } catch {
+    return { src, cors: false };
+  }
+  return { src: `/api/image-proxy?url=${encodeURIComponent(src)}`, cors: false };
+}
 
 function isJunkFavicon(url: string | null | undefined): boolean {
   if (!url) return true;
@@ -53,13 +75,19 @@ function LinkCard({
   // Prefer placeholder for auth/LMS hosts even if a stale cache still has a
   // Cloudinary screenshot of a "please wait" interstitial.
   const resolvedImageUrl = loginGated
-    ? "/placeholder-unicorn.jpg"
+    ? placeholderImageFor(link.url)
     : (fallbackUrl ?? link.imageUrl);
-  const feedSrc = getFeedImageUrl(resolvedImageUrl);
+  const feedImage = canvasSafeImage(getFeedImageUrl(resolvedImageUrl));
+  const feedSrc = feedImage.src;
+  // A srcset is only built for Cloudinary, which is CORS-safe.
   const feedSrcSet = loginGated ? undefined : getFeedImageSrcSet(resolvedImageUrl);
-  const faviconSrc = !isJunkFavicon(link.faviconUrl)
-    ? getProxiedImageUrl(link.faviconUrl)
-    : getProxiedImageUrl(googleFaviconUrl(link.url, 64) ?? undefined);
+  // The pill's icon has no crossOrigin attribute, so it always comes via the proxy.
+  const faviconSrc = canvasSafeImage(
+    !isJunkFavicon(link.faviconUrl)
+      ? getProxiedImageUrl(link.faviconUrl)
+      : getProxiedImageUrl(googleFaviconUrl(link.url, 64) ?? undefined),
+    { cors: false },
+  ).src;
   const invert =
     !loginGated && brandThumbnailInvertInDark(link.url) ? "invert" : "";
 
@@ -98,7 +126,7 @@ function LinkCard({
           data-feed-card=""
           aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home End"
           aria-label={`Open details for ${link.displayTitle}`}
-          className="relative z-[1] block w-full cursor-pointer overflow-hidden rounded-[4px] text-left outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_oklch,var(--focus)_40%,transparent)] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          className="relative z-[1] block w-full cursor-pointer overflow-hidden rounded-[var(--mind-card-radius)] text-left outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_oklch,var(--focus)_40%,transparent)] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           onClick={(e) => {
             e.stopPropagation();
             openDetails();
@@ -130,12 +158,13 @@ function LinkCard({
                 </span>
               </span>
             ) : (
-              <DitheredPreview>
+              <>
                 {/* eslint-disable-next-line @next/next/no-img-element -- Cloudinary srcset + native lazy; no activation queue */}
                 <img
                   key={`${link.id}-${resolvedImageUrl}`}
                   src={feedSrc}
                   srcSet={feedSrcSet}
+                  crossOrigin={feedImage.cors ? "anonymous" : undefined}
                   sizes={feedSrcSet ? imageSizes : undefined}
                   alt={link.displayTitle}
                   loading={priority ? "eager" : "lazy"}
@@ -162,18 +191,29 @@ function LinkCard({
                     setBroken(true);
                   }}
                 />
-              </DitheredPreview>
+              </>
             )}
             <span className="mind-card-hover-scrim pointer-events-none absolute inset-0 bg-black/0 opacity-0" />
-            {faviconSrc ? (
-              <FaviconImage
-                key={faviconSrc}
-                src={faviconSrc}
-                size={28}
-                loading={priority ? "eager" : "lazy"}
-                className="pointer-events-none absolute bottom-3 left-3 z-[1] size-7 rounded-full object-cover shadow-[0_2px_6px_rgba(0,0,0,0.35),0_0_0_1px_rgba(255,255,255,0.08)]"
-              />
-            ) : null}
+            {/* Name pill: site icon + the link's name on a dark glass chip. */}
+            <span
+              className="card-source pointer-events-none absolute bottom-3 left-3 z-[1]"
+            >
+              {faviconSrc && !showMark ? (
+                <FaviconImage
+                  key={faviconSrc}
+                  src={faviconSrc}
+                  size={22}
+                  loading={priority ? "eager" : "lazy"}
+                  className="size-[22px] shrink-0 rounded-full object-cover"
+                />
+              ) : null}
+              <span
+                className="card-source-name truncate [overflow-wrap:anywhere]"
+                title={link.displayTitle}
+              >
+                {link.displayTitle}
+              </span>
+            </span>
             {showLoader ? (
               <span className="absolute inset-0 flex items-center justify-center bg-black/30">
                 <AppLoader compact progressive label="capturing" />
@@ -183,27 +223,21 @@ function LinkCard({
         </div>
         <MindCardActions url={link.url} host={host} />
       </div>
-      <div className="mind-card-caption">
-        <p
-          className="mind-card-title mt-2 min-w-0 px-0.5 text-[13px] leading-snug text-muted [overflow-wrap:anywhere]"
-          title={link.displayTitle}
-        >
-          {link.displayTitle}
-        </p>
-        {link.notes ? (
-          <p
-            className="mt-0.5 line-clamp-2 min-w-0 px-0.5 text-[12px] leading-snug text-subtle [overflow-wrap:anywhere]"
-            title={link.notes}
-          >
-            {link.notes}
-          </p>
-        ) : null}
-        {showLoader ? (
-          <p className="mt-0.5 px-0.5 text-[11px] text-subtle">
-            Capturing screenshot…
-          </p>
-        ) : null}
-      </div>
+      {link.notes || showLoader ? (
+        <div className="mind-card-caption">
+          {link.notes ? (
+            <p
+              className="line-clamp-2 min-w-0 text-[12px] leading-snug [overflow-wrap:anywhere]"
+              title={link.notes}
+            >
+              {link.notes}
+            </p>
+          ) : null}
+          {showLoader ? (
+            <p className="mt-0.5 text-[11px]">Capturing screenshot…</p>
+          ) : null}
+        </div>
+      ) : null}
     </article>
   );
 }

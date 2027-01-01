@@ -76,14 +76,12 @@ function renderOverlay(link: LinkApiRow) {
 }
 
 describe("link detail preview", () => {
-  it("uses a letter and a site icon when the saved preview is missing", () => {
+  it("shows the site icon when the saved preview is missing", () => {
     renderOverlay(sampleLink());
-    const missing = document.querySelector("[data-preview='missing']");
-    expect(missing).toHaveTextContent("E");
-    expect(missing).toHaveTextContent("example.com");
-    const icon = document.querySelector("img[width='18']");
-    expect(icon?.getAttribute("src")).toContain("s2/favicons");
-    expect(screen.queryByRole("img", { name: "Pricing page" })).not.toBeInTheDocument();
+    // No screenshot: the site's icon fills the stage instead (proxied).
+    const stage = screen.getByRole("img", { name: "Pricing page" });
+    expect(decodeURIComponent(stage.getAttribute("src") ?? "")).toContain("s2/favicons");
+    expect(document.querySelector("[data-preview='missing']")).not.toBeInTheDocument();
   });
 
   it("replaces a broken preview with the same letter the card uses", () => {
